@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Protocol Questions
+    url: https://github.com/cresva/acp/discussions
+    about: Ask questions and discuss protocol design in GitHub Discussions.
+  - name: Developer Documentation
+    url: https://developers.cresva.ai
+    about: Find implementation guides, SDK docs, and API reference.
