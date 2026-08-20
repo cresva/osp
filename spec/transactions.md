@@ -1,7 +1,7 @@
 # ACP Transactions Specification
 
 **ACP Version**: 2.0
-**Status**: Candidate Recommendation
+**Status**: Published draft
 
 ## Overview
 

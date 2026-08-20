@@ -4,8 +4,21 @@ An open protocol for structured commerce between AI agents and storefronts.
 
 [![ACP Version](https://img.shields.io/badge/ACP-v2.0-blue.svg)](https://github.com/cresva/acp/tree/main/spec)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/cresva/acp/blob/main/LICENSE)
-[![Spec Status](https://img.shields.io/badge/Spec-Candidate_Recommendation-orange.svg)](https://github.com/cresva/acp/tree/main/spec)
+[![Spec Status](https://img.shields.io/badge/Spec-Published_draft-orange.svg)](https://github.com/cresva/acp/tree/main/spec)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/cresva/acp/blob/main/CONTRIBUTING.md)
+
+## Status
+
+ACP v2.0 is a **published draft, written and maintained by Cresva, Inc.** It is
+not on a standards track at any standards body, and terms from the W3C process
+such as "Candidate Recommendation" do not apply to it.
+
+The specification is complete and the reference endpoints are implemented.
+**Nothing has transacted through the protocol yet**: there are no live
+storefront deployments, no recorded agent sessions and no transactions. Where
+this document uses the present tense about trust federation, escrow or agent
+behaviour, it is describing what the specification defines rather than
+something currently running.
 
 ## What is ACP?
 
@@ -13,7 +26,7 @@ AI agents are becoming the primary interface for consumer commerce. Systems like
 
 ACP defines a structured, machine-readable interface for agent-to-storefront commerce. It covers the full transaction lifecycle: discovery, product search, price negotiation, transaction execution, and post-purchase feedback. Any AI platform can integrate with any ACP-compliant storefront without custom code.
 
-The protocol is designed for trust at scale. A federated trust system tracks reputation across platforms, escrow protects both parties during transactions, and structured negotiation enables dynamic pricing without back-channel deals.
+The protocol is designed for trust at scale. It specifies a federated trust system for tracking reputation across platforms, an escrow flow that protects both parties during a transaction, and structured negotiation for dynamic pricing without back-channel deals. Cresva does not operate escrow and does not hold funds; the escrow flow is carried out by the storefront and its payment provider.
 
 ## Quick Example
 
@@ -66,7 +79,7 @@ Agent                                    Storefront
 1. **Discovery** - The agent resolves `/.well-known/acp.json` to learn what the storefront supports
 2. **Query** - The agent searches or queries products using structured intent
 3. **Negotiate** - The agent and storefront negotiate pricing, bundles, or terms
-4. **Transact** - The purchase executes with escrow protection for both parties
+4. **Transact** - The purchase executes, optionally through the escrow flow the spec defines
 
 ## Core Concepts
 
@@ -74,15 +87,15 @@ Agent                                    Storefront
 
 **Agents** are AI systems that act on behalf of consumers. They discover storefronts, search for products, negotiate terms, and execute transactions. Any AI platform can implement an ACP agent client.
 
-**Trust Scores** are federated reputation metrics computed across all participating platforms. Scores range from 0 to 1 and determine access to features like negotiation and priority pricing. No single platform controls trust.
+**Trust Scores** are federated reputation metrics, specified to be computed across participating platforms. Scores range from 0 to 1 and are intended to gate features such as negotiation and priority pricing. The design puts trust under no single platform's control; today Cresva is the only implementer, so that property is a goal of the design rather than a description of a running federation.
 
 **Negotiation** is a structured protocol for dynamic pricing between agents and storefronts. It supports proposals, counteroffers, acceptance, and rejection with defined state transitions and time-to-live constraints.
 
-**Escrow** protects both parties during transactions. Funds are held until the buyer confirms receipt or a dispute resolution process completes. Release and dispute flows are defined in the protocol.
+**Escrow** is an optional flow the protocol defines to protect both parties during a transaction. Under it the storefront's payment provider holds funds until the buyer confirms receipt or a dispute resolution process completes. Release and dispute flows are defined in the protocol. **Cresva operates no escrow, holds no funds and is not a party to any transaction.** Anyone implementing this flow is responsible for the money-transmission licensing it requires in their jurisdiction.
 
 ## Protocol Specification
 
-The full protocol specification is maintained in the [`/spec`](./spec) directory. The current version is **ACP v2.0** (Candidate Recommendation).
+The full protocol specification is maintained in the [`/spec`](./spec) directory. The current version is **ACP v2.0**, a published draft.
 
 - [Discovery](./spec/discovery.md) - Storefront discovery via `/.well-known/acp.json`
 - [Products](./spec/products.md) - Product listing, search, and structured queries
@@ -102,7 +115,7 @@ The full protocol specification is maintained in the [`/spec`](./spec) directory
 
 1. **Discover storefronts** by resolving `/.well-known/acp.json` at any ACP-compliant domain
 2. **Query products** using the search and structured query endpoints returned in the discovery document
-3. **Complete transactions** through the negotiation and transaction flow, with built-in escrow protection
+3. **Complete transactions** through the negotiation and transaction flow, with the specified escrow flow available
 
 ### For Developers
 
@@ -144,14 +157,16 @@ All endpoints are relative to the base URL provided in the discovery document. S
 
 ## Trust System
 
-ACP uses a federated trust model. Trust scores are computed across all participating platforms, not controlled by any single entity.
+ACP specifies a federated trust model in which trust scores are computed across participating platforms rather than controlled by any single entity.
+
+This is design intent. No platform other than Cresva implements ACP trust scoring today, and with no recorded transactions there is no cross-platform history to aggregate, so the federation described below does not yet exist.
 
 - **Score range**: 0.0 to 1.0
 - **Tiers**: `new` (0.0-0.3), `verified` (0.3-0.6), `trusted` (0.6-0.85), `premium` (0.85-1.0)
 - **Inputs**: Transaction history, response quality, dispute rate, platform verification status
-- **Federation**: Scores aggregate data from all ACP-participating platforms via a shared trust ledger
+- **Federation**: scores are specified to aggregate data from ACP-participating platforms via a shared trust ledger
 
-Higher trust unlocks capabilities like negotiation, priority pricing, and higher rate limits. See the [Trust specification](./spec/trust.md) for details.
+In the design, higher trust unlocks capabilities like negotiation, priority pricing and higher rate limits. See the [Trust specification](./spec/trust.md) for details.
 
 ## SDKs
 
@@ -173,7 +188,7 @@ Official SDKs (coming soon):
 
 ## Contributing
 
-ACP is an open protocol. Contributions are welcome, from typo fixes to new protocol proposals. See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines on reporting issues, proposing changes, and submitting pull requests.
+ACP is published under an open licence, which means anyone may implement, fork or extend it without permission. It is not community-governed: every commit to date is Cresva's and there are no outside contributors yet. Contributions are genuinely welcome, from typo fixes to new protocol proposals. See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines on reporting issues, proposing changes, and submitting pull requests.
 
 ## License
 
@@ -181,4 +196,4 @@ ACP is released under the [MIT License](./LICENSE).
 
 ---
 
-ACP is maintained by [Cresva, Inc.](https://cresva.ai) and the ACP community.
+ACP is written and maintained by [Cresva, Inc.](https://cresva.ai)

@@ -1,7 +1,7 @@
 # ACP Protocol Specification
 
 **Version**: 2.0
-**Status**: Candidate Recommendation
+**Status**: Published draft
 **Last Updated**: 2026-03-29
 
 ## Overview
@@ -13,17 +13,19 @@ This directory contains the full Agent Commerce Protocol (ACP) specification. AC
 | Version | Date | Status | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2025-09-01 | Superseded | Initial specification: discovery, products, transactions |
-| 2.0 | 2026-02-15 | Candidate Recommendation | Added negotiation protocol, federated trust system, escrow mechanics, structured agent queries |
+| 2.0 | 2026-02-15 | Published draft | Added negotiation protocol, federated trust system, escrow mechanics, structured agent queries |
 
 ## Specification Status
 
-ACP v2.0 is a **Candidate Recommendation**. The specification is stable and suitable for implementation. Breaking changes are not expected but remain possible based on implementer feedback before the specification advances to Standard.
+ACP v2.0 is a **published draft**, written and maintained by Cresva, Inc. The specification is stable and suitable for implementation. Breaking changes are not expected but remain possible based on implementer feedback.
+
+The vocabulary here used to be W3C's: v2.0 was labelled a "Candidate Recommendation", with a ladder ending in "Standard". That was borrowed language. ACP is not on a standards track at the W3C or at any other standards body, and no body has reviewed or endorsed it, so a stage name from that process described a status this document does not hold. The ladder below is this project's own and says only what its author controls.
 
 Status definitions:
 
-- **Draft** - Early stage, significant changes expected
-- **Candidate Recommendation** - Stable, suitable for implementation, minor changes possible
-- **Standard** - Finalized, breaking changes require a new major version
+- **Working draft** - early stage, significant changes expected
+- **Published draft** - stable, suitable for implementation, minor changes possible
+- **Frozen** - no further changes; breaking changes require a new major version
 
 ## Specification Documents
 
