@@ -2,7 +2,7 @@
 
 ## Overview
 
-ACP is currently v2.0 in preview. This document covers responsible disclosure
+ACP is currently v3.0 in preview. This document covers responsible disclosure
 for the protocol specification and Cresva's reference implementations
 (`@cresva/sdk`, `@cresva/acp-mcp`, and the public `api.cresva.ai` endpoints).
 Third-party storefronts implementing ACP are out of scope for our security
@@ -12,7 +12,7 @@ team — those should be reported to the brand operating the storefront.
 
 | Component                                | Version  | Supported |
 | ---------------------------------------- | -------- | --------- |
-| ACP Specification                        | 2.0      | ✓         |
+| ACP Specification                        | 3.0      | ✓         |
 | `@cresva/acp-mcp`                        | 0.1.x    | ✓         |
 | `@cresva/sdk`                            | 0.1.x    | ✓         |
 | Cresva Storefront API (`api.cresva.ai`)  | current  | ✓         |

@@ -1,11 +1,11 @@
 # ACP Transactions Specification
 
-**ACP Version**: 2.0
+**ACP Version**: 3.0
 **Status**: Published draft
 
 ## Overview
 
-The transactions specification defines how agents create, confirm, and manage purchases through ACP-compliant storefronts. It includes escrow mechanics for transaction protection and defines the complete lifecycle from creation to completion or dispute resolution.
+The transactions specification defines how agents create, confirm, and manage purchases through ACP-compliant storefronts. Every transaction is a record of a sale between the buyer and the storefront; payment is made directly to the storefront's own payment processor, on the storefront's own rails. Cresva never holds, receives, routes, or moves funds at any point in the lifecycle below. This document defines the complete lifecycle from creation to completion or dispute resolution.
 
 ## Endpoints
 
@@ -15,8 +15,7 @@ The transactions specification defines how agents create, confirm, and manage pu
 | `GET` | `/transactions/{id}` | Get transaction status |
 | `POST` | `/transactions/{id}/confirm` | Confirm a transaction |
 | `POST` | `/transactions/{id}/cancel` | Cancel a transaction |
-| `POST` | `/transactions/{id}/escrow/release` | Release escrow funds |
-| `POST` | `/transactions/{id}/escrow/dispute` | Dispute a transaction |
+| `POST` | `/transactions/{id}/dispute` | Dispute a transaction |
 
 ## Transaction State Machine
 
@@ -39,33 +38,38 @@ The transactions specification defines how agents create, confirm, and manage pu
           (before         |         |
           confirmation)   |    +----v------+
                |          |    |           |
-               |    +-----v--+ | FAILED    |
-               |    |        | |           |
-               |    |ESCROWED| +-----------+
-               |    |        |
-               |    +---+----+
-               |        |
-               |   +----+----+
-               |   |         |
-          +----v---v-+ +-----v-----+
+               |          |    | FAILED    |
+               |          |    |           |
+               |          |    +-----------+
+               |          |
+               |     Payment confirmed
+               |     (by the storefront's own processor)
+               |          |
+               |    +-----v-----+
+               |    |           |
+               |    |   PAID    |
+               |    |           |
+               |    +-----+-----+
+               |          |
+               |    +-----+-----+
+               |    |           |
+          +----v----v+ +-----v-----+
           |          | |           |
-          |CANCELLED | |CONFIRMED  |
+          |CANCELLED | | COMPLETED |
           |          | |           |
           +----------+ +-----+-----+
-                             |
-                    +--------+--------+
-                    |                 |
-              +-----v-----+   +------v----+
-              |           |   |           |
-              | COMPLETED |   | DISPUTED  |
-              |           |   |           |
-              +-----------+   +-----+-----+
-                                    |
-                              +-----v-----+
-                              |           |
-                              | RESOLVED  |
-                              |           |
-                              +-----------+
+                              |
+                        +-----v-----+
+                        |           |
+                        | DISPUTED  |
+                        |           |
+                        +-----+-----+
+                              |
+                        +-----v-----+
+                        |           |
+                        | RESOLVED  |
+                        |           |
+                        +-----------+
 ```
 
 ### States
@@ -73,13 +77,12 @@ The transactions specification defines how agents create, confirm, and manage pu
 | State | Description |
 |-------|-------------|
 | `created` | Transaction initiated, awaiting payment |
-| `pending` | Payment submitted, being processed |
-| `escrowed` | Funds held in escrow, awaiting confirmation |
-| `confirmed` | Buyer confirmed receipt/satisfaction |
-| `completed` | Transaction finalized, escrow released |
+| `pending` | Payment submitted to the storefront's own payment processor, being processed |
+| `paid` | Payment confirmed by the storefront's own payment processor |
+| `completed` | Transaction finalized (fulfillment complete or buyer confirmed receipt) |
 | `cancelled` | Transaction cancelled before completion |
 | `failed` | Payment processing failed |
-| `disputed` | Buyer or seller raised a dispute |
+| `disputed` | Buyer or storefront raised a dispute |
 | `resolved` | Dispute resolved |
 
 ### Transitions
@@ -88,13 +91,13 @@ The transactions specification defines how agents create, confirm, and manage pu
 |------|----|---------|
 | `created` | `pending` | Payment submitted |
 | `created` | `cancelled` | Agent cancels before payment |
-| `pending` | `escrowed` | Payment confirmed, funds held |
+| `pending` | `paid` | Payment confirmed by the storefront's own processor |
 | `pending` | `failed` | Payment processing error |
 | `pending` | `cancelled` | Agent cancels during processing |
-| `escrowed` | `confirmed` | Agent confirms receipt |
-| `escrowed` | `disputed` | Agent or storefront disputes |
-| `escrowed` | `cancelled` | Both parties agree to cancel |
-| `confirmed` | `completed` | Escrow released to storefront |
+| `paid` | `completed` | Agent confirms receipt, or storefront confirms fulfillment |
+| `paid` | `disputed` | Agent or storefront disputes |
+| `paid` | `cancelled` | Both parties agree to cancel; any refund is issued by the storefront on its own rails |
+| `completed` | `disputed` | Agent or storefront disputes after completion |
 | `disputed` | `resolved` | Dispute resolution completed |
 
 ## POST /transactions
@@ -139,6 +142,8 @@ Create a new transaction.
 }
 ```
 
+The `payment` object is submitted directly to this endpoint, which is the storefront's own API. The storefront's own payment processor charges the buyer; ACP does not define, and no ACP-compliant party other than the storefront's processor ever receives, this payment.
+
 ### Response
 
 ```json
@@ -162,11 +167,9 @@ Create a new transaction.
     "total": "139.70",
     "currency": "USD"
   },
-  "escrow": {
-    "enabled": true,
-    "amount": "139.70",
-    "release_conditions": "buyer_confirmation",
-    "auto_release_days": 14
+  "payment_reference": {
+    "provider": "string (OPTIONAL, e.g. stripe, adyen, shop_pay)",
+    "external_id": "string (OPTIONAL, the storefront processor's own reference for this payment)"
   },
   "shipping": {
     "method": "standard",
@@ -176,6 +179,8 @@ Create a new transaction.
   "expires_at": "2026-03-29T14:30:00Z"
 }
 ```
+
+`payment_reference` is a RECORD of where the payment happened, not a resource ACP or Cresva controls. It is OPTIONAL and MAY be omitted or filled in asynchronously once the storefront's processor confirms the charge.
 
 ### Example
 
@@ -219,21 +224,17 @@ Get the current status and details of a transaction.
 
 ### Response
 
-Returns the full transaction object with current state, history, and escrow status.
+Returns the full transaction object with current state and history.
 
 ```json
 {
   "transaction_id": "txn_abc123",
-  "status": "escrowed",
+  "status": "paid",
   "items": [ "..." ],
   "totals": { "..." },
-  "escrow": {
-    "enabled": true,
-    "amount": "139.70",
-    "status": "held",
-    "held_at": "2026-03-29T14:01:00Z",
-    "release_conditions": "buyer_confirmation",
-    "auto_release_at": "2026-04-12T14:01:00Z"
+  "payment_reference": {
+    "provider": "stripe",
+    "external_id": "pi_3P..."
   },
   "history": [
     {
@@ -245,7 +246,7 @@ Returns the full transaction object with current state, history, and escrow stat
       "timestamp": "2026-03-29T14:00:02Z"
     },
     {
-      "status": "escrowed",
+      "status": "paid",
       "timestamp": "2026-03-29T14:01:00Z"
     }
   ],
@@ -256,7 +257,7 @@ Returns the full transaction object with current state, history, and escrow stat
 
 ## POST /transactions/{id}/confirm
 
-Confirm that the buyer has received the goods or is satisfied with the service. This triggers escrow release.
+Confirm that the buyer has received the goods or is satisfied with the service.
 
 ### Request Body
 
@@ -272,17 +273,14 @@ Confirm that the buyer has received the goods or is satisfied with the service. 
 ```json
 {
   "transaction_id": "txn_abc123",
-  "status": "confirmed",
-  "escrow": {
-    "status": "releasing",
-    "release_initiated_at": "2026-04-02T10:00:00Z"
-  }
+  "status": "completed",
+  "completed_at": "2026-04-02T10:00:00Z"
 }
 ```
 
 ## POST /transactions/{id}/cancel
 
-Cancel a transaction. Cancellation is only possible in `created`, `pending`, or `escrowed` states.
+Cancel a transaction. Cancellation is only possible in `created`, `pending`, or `paid` states.
 
 ### Request Body
 
@@ -309,47 +307,20 @@ Cancel a transaction. Cancellation is only possible in `created`, `pending`, or 
 }
 ```
 
+Any `refund` is issued by the storefront's own payment processor, directly to the buyer, on the storefront's own rails. ACP does not define a refund-processing mechanism; the `refund` object here is a RECORD of the storefront's own refund, not an action Cresva performs.
+
 ### Cancellation Rules
 
 | Current State | Cancellation Allowed | Refund |
 |--------------|---------------------|--------|
 | `created` | Yes, by agent | No payment collected |
-| `pending` | Yes, by agent | Full refund |
-| `escrowed` | By mutual agreement only | Full refund from escrow |
-| `confirmed` | No | Not applicable |
+| `pending` | Yes, by agent | Full refund, issued by the storefront |
+| `paid` | By mutual agreement only | Full refund, issued by the storefront |
 | `completed` | No | Not applicable |
 
-## POST /transactions/{id}/escrow/release
+## POST /transactions/{id}/dispute
 
-Release escrowed funds to the storefront. This is typically triggered automatically after buyer confirmation, but can be called explicitly.
-
-### Request Body
-
-```json
-{
-  "release_type": "string (REQUIRED: full|partial)",
-  "amount": "string (REQUIRED if partial)",
-  "reason": "string (OPTIONAL)"
-}
-```
-
-### Response
-
-```json
-{
-  "transaction_id": "txn_abc123",
-  "escrow": {
-    "status": "released",
-    "amount_released": "139.70",
-    "released_at": "2026-04-02T10:05:00Z"
-  },
-  "status": "completed"
-}
-```
-
-## POST /transactions/{id}/escrow/dispute
-
-Raise a dispute on an escrowed transaction.
+Raise a dispute on a transaction.
 
 ### Request Body
 
@@ -379,20 +350,21 @@ Raise a dispute on an escrowed transaction.
     "category": "not_as_described",
     "status": "open",
     "opened_at": "2026-04-03T15:00:00Z",
-    "resolution_deadline": "2026-04-10T15:00:00Z",
-    "escrow_status": "frozen"
+    "resolution_deadline": "2026-04-10T15:00:00Z"
   }
 }
 ```
 
 ### Dispute Resolution Process
 
+A dispute is a RECORD of a disagreement between the buyer and the storefront. Cresva holds no funds at any point in this process, so there is nothing for Cresva to release, freeze, or distribute; every resolution outcome below (a refund, a replacement, or no action) is carried out directly by the storefront, on the storefront's own rails.
+
 1. The disputing party submits evidence and a requested resolution
 2. The other party is notified and has 48 hours to respond
 3. If both parties agree on a resolution, it is applied automatically
 4. If no agreement is reached within 7 days, the dispute escalates to platform arbitration
-5. The platform renders a decision and applies the resolution
-6. Escrow funds are distributed according to the resolution
+5. The platform renders a decision and records the resolution
+6. The storefront carries out the resolution (refund, replacement, or other agreed remedy) on its own rails
 
 ## Idempotency
 
@@ -407,14 +379,12 @@ All state-changing transaction endpoints MUST support idempotency.
 ## Requirements
 
 1. Storefronts that support transactions MUST implement `POST /transactions`, `GET /transactions/{id}`, and `POST /transactions/{id}/cancel`.
-2. Storefronts that declare `escrow: true` MUST implement the escrow release and dispute endpoints.
-3. All transactions MUST include an `idempotency_key`.
-4. Transaction state transitions MUST follow the state machine defined in this specification.
-5. Storefronts MUST NOT allow invalid state transitions. Invalid transitions MUST return `422 Unprocessable Entity`.
-6. Escrow funds MUST be held in a segregated account. Storefronts MUST NOT commingle escrow funds with operating funds.
-7. Escrow auto-release MUST occur after the configured period (default: 14 days) if the buyer does not confirm or dispute.
-8. Dispute evidence MUST be preserved for at least 180 days after resolution.
-9. All monetary values MUST be represented as strings with exactly two decimal places.
-10. Transaction creation MUST fail if the referenced price hold, negotiation, or offer has expired. The storefront MUST return `410 Gone` in this case.
-11. Storefronts MUST return the complete transaction history in `GET /transactions/{id}` responses.
-12. Cancelled transactions with collected payments MUST initiate a refund within 24 hours.
+2. All transactions MUST include an `idempotency_key`.
+3. Transaction state transitions MUST follow the state machine defined in this specification.
+4. Storefronts MUST NOT allow invalid state transitions. Invalid transitions MUST return `422 Unprocessable Entity`.
+5. Payment MUST be processed directly between the buyer and the storefront's own payment processor. No ACP-compliant party other than the storefront and its own processor MUST hold, receive, route, or move the funds involved in a transaction.
+6. Dispute evidence MUST be preserved for at least 180 days after resolution.
+7. All monetary values MUST be represented as strings with exactly two decimal places.
+8. Transaction creation MUST fail if the referenced price hold, negotiation, or offer has expired. The storefront MUST return `410 Gone` in this case.
+9. Storefronts MUST return the complete transaction history in `GET /transactions/{id}` responses.
+10. Cancelled transactions with collected payments MUST have the storefront initiate a refund, on its own rails, within 24 hours.

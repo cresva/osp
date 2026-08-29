@@ -1,6 +1,6 @@
 # ACP Trust Specification
 
-**ACP Version**: 2.0
+**ACP Version**: 3.0
 **Status**: Published draft
 
 ## Overview
@@ -59,7 +59,6 @@ Each component is normalized to a 0.0-1.0 range before weighting.
 | Purchasing | Limited | Yes | Yes | Yes |
 | Negotiation | No | Limited | Yes | Priority |
 | Bulk pricing | No | No | Yes | Yes |
-| Extended escrow | No | No | Yes | Yes |
 | Rate limit multiplier | 1x | 2x | 5x | 10x |
 
 ## GET /trust

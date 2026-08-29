@@ -1,8 +1,8 @@
 # ACP Protocol Specification
 
-**Version**: 2.0
+**Version**: 3.0
 **Status**: Published draft
-**Last Updated**: 2026-03-29
+**Last Updated**: 2026-08-29
 
 ## Overview
 
@@ -13,11 +13,12 @@ This directory contains the full Agent Commerce Protocol (ACP) specification. AC
 | Version | Date | Status | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2025-09-01 | Superseded | Initial specification: discovery, products, transactions |
-| 2.0 | 2026-02-15 | Published draft | Added negotiation protocol, federated trust system, escrow mechanics, structured agent queries |
+| 2.0 | 2026-02-15 | Superseded | Added negotiation protocol, federated trust system, escrow mechanics, structured agent queries |
+| 3.0 | 2026-08-29 | Published draft | Removed escrow mechanics (the `escrow` capability, the `escrowed` transaction state, and the `escrow/release` and `escrow/dispute` endpoints) and the "Extended escrow" trust-tier capability. Cresva does not hold, receive, route, finance, insure, or pay out funds; it facilitates discovery, negotiation, and order handoff, and the buyer pays the storefront directly on the storefront's own payment rails. Disputes are now raised directly via `POST /transactions/{id}/dispute` and resolved without any fund release, freeze, or distribution by Cresva. Breaking change for any implementer that declared `capabilities.escrow: true` or called the removed escrow endpoints. |
 
 ## Specification Status
 
-ACP v2.0 is a **published draft**, written and maintained by Cresva, Inc. The specification is stable and suitable for implementation. Breaking changes are not expected but remain possible based on implementer feedback.
+ACP v3.0 is a **published draft**, written and maintained by Cresva, Inc. The specification is stable and suitable for implementation. Breaking changes are not expected but remain possible based on implementer feedback.
 
 The vocabulary here used to be W3C's: v2.0 was labelled a "Candidate Recommendation", with a ladder ending in "Standard". That was borrowed language. ACP is not on a standards track at the W3C or at any other standards body, and no body has reviewed or endorsed it, so a stage name from that process described a status this document does not hold. The ladder below is this project's own and says only what its author controls.
 
@@ -34,7 +35,7 @@ Status definitions:
 | [Discovery](./discovery.md) | Storefront discovery via `/.well-known/acp.json` |
 | [Products](./products.md) | Product listing, search, and structured agent queries |
 | [Negotiation](./negotiation.md) | Price negotiation, offers, bundles, and price holds |
-| [Transactions](./transactions.md) | Transaction lifecycle, escrow, and dispute resolution |
+| [Transactions](./transactions.md) | Transaction lifecycle and dispute resolution |
 | [Trust](./trust.md) | Federated trust scoring, tiers, and feedback |
 
 ## How to Read the Spec

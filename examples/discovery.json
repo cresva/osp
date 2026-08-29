@@ -1,5 +1,5 @@
 {
-  "acp_version": "2.0",
+  "acp_version": "3.0",
   "storefront": {
     "name": "Example Brand",
     "description": "Premium sustainable fashion",
@@ -21,7 +21,6 @@
   },
   "capabilities": {
     "negotiation": true,
-    "escrow": true,
     "bundles": true,
     "personalization": true,
     "real_time_inventory": true

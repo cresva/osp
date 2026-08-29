@@ -1,6 +1,6 @@
 # ACP Discovery Specification
 
-**ACP Version**: 2.0
+**ACP Version**: 3.0
 **Status**: Published draft
 
 ## Overview
@@ -46,7 +46,6 @@ The discovery document MUST be served at `/.well-known/acp.json` relative to the
   },
   "capabilities": {
     "negotiation": "boolean",
-    "escrow": "boolean",
     "bundles": "boolean",
     "personalization": "boolean",
     "real_time_inventory": "boolean"
@@ -68,7 +67,7 @@ The discovery document MUST be served at `/.well-known/acp.json` relative to the
 
 ### `acp_version` (REQUIRED)
 
-The ACP specification version that the storefront implements. MUST be a valid ACP version string. The current version is `"2.0"`.
+The ACP specification version that the storefront implements. MUST be a valid ACP version string. The current version is `"3.0"`.
 
 ### `storefront` (REQUIRED)
 
@@ -106,7 +105,6 @@ Boolean flags indicating which optional features the storefront supports. If a c
 | Field | Type | Description |
 |-------|------|-------------|
 | `negotiation` | boolean | Storefront supports price negotiation |
-| `escrow` | boolean | Storefront supports escrowed transactions |
 | `bundles` | boolean | Storefront supports product bundles |
 | `personalization` | boolean | Storefront supports personalized results |
 | `real_time_inventory` | boolean | Product availability is updated in real time |
@@ -135,7 +133,7 @@ Rate limit information for agents. Agents SHOULD respect these limits. Storefron
 
 ```json
 {
-  "acp_version": "2.0",
+  "acp_version": "3.0",
   "storefront": {
     "name": "Example Brand",
     "description": "Premium sustainable fashion",
@@ -157,7 +155,6 @@ Rate limit information for agents. Agents SHOULD respect these limits. Storefron
   },
   "capabilities": {
     "negotiation": true,
-    "escrow": true,
     "bundles": true,
     "personalization": true,
     "real_time_inventory": true
