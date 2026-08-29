@@ -16,6 +16,8 @@ The transactions specification defines how agents create, confirm, and manage pu
 | `POST` | `/transactions/{id}/confirm` | Confirm a transaction |
 | `POST` | `/transactions/{id}/cancel` | Cancel a transaction |
 | `POST` | `/transactions/{id}/dispute` | Dispute a transaction |
+| `POST` | `/transactions/{id}/confirmation-window/confirm` | Close an optional confirmation window early (status only) |
+| `POST` | `/transactions/{id}/confirmation-window/dispute` | Dispute during a confirmation window (status only) |
 
 ## Transaction State Machine
 
@@ -134,6 +136,11 @@ Create a new transaction.
   "payment": {
     "method": "string (REQUIRED)",
     "token": "string (REQUIRED)"
+  },
+  "confirmation_window": {
+    "enabled": "boolean (OPTIONAL, default false)",
+    "condition": "string (OPTIONAL)",
+    "due_hours": "integer (OPTIONAL)"
   },
   "metadata": {
     "key": "value"
@@ -366,6 +373,60 @@ A dispute is a RECORD of a disagreement between the buyer and the storefront. Cr
 5. The platform renders a decision and records the resolution
 6. The storefront carries out the resolution (refund, replacement, or other agreed remedy) on its own rails
 
+## Confirmation Window (Optional)
+
+A storefront MAY offer transactions a confirmation window: an optional, status-only period after payment during which the buyer can confirm receipt early, or raise a dispute, before the window auto-closes on its own due date. STATUS ONLY: no funds move through Cresva at any point, at any status value, in this feature. This is a release-timing state machine on the transaction record, not fund custody, and it is entirely separate from the transaction's own `status` field defined above — a transaction with no confirmation window still moves through `created` → `pending` → `paid` → `completed` exactly as specified. A storefront that does not implement this feature simply never sets `confirmation_window.enabled`.
+
+### `confirmation_window` object
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `enabled` | boolean | Whether this transaction has a confirmation window. Defaults to `false`. |
+| `status` | string | One of `pending_confirmation`, `confirmed`, `disputed`. Present only when `enabled` is `true`. |
+| `due_at` | string (ISO 8601) | When the window auto-closes to `confirmed` if the buyer takes no action. |
+
+### POST /transactions/{id}/confirmation-window/confirm
+
+Close a transaction's confirmation window early, before its due date. Requires the transaction to have `confirmation_window.enabled: true` and `confirmation_window.status: pending_confirmation`.
+
+#### Response
+
+```json
+{
+  "transaction_id": "txn_abc123",
+  "confirmation_window": {
+    "enabled": true,
+    "status": "confirmed"
+  }
+}
+```
+
+### POST /transactions/{id}/confirmation-window/dispute
+
+Raise a dispute during a transaction's confirmation window, moving it to `disputed`. This is distinct from `POST /transactions/{id}/dispute` above only in that it also closes the confirmation window; the same dispute-resolution process applies, and the same custody rule applies: Cresva records the dispute and its status, and holds nothing.
+
+#### Request Body
+
+```json
+{
+  "reason": "string (REQUIRED)",
+  "evidence": "string (OPTIONAL)"
+}
+```
+
+#### Response
+
+```json
+{
+  "transaction_id": "txn_abc123",
+  "confirmation_window": {
+    "enabled": true,
+    "status": "disputed"
+  },
+  "dispute_id": "disp_xyz789"
+}
+```
+
 ## Idempotency
 
 All state-changing transaction endpoints MUST support idempotency.
@@ -388,3 +449,4 @@ All state-changing transaction endpoints MUST support idempotency.
 8. Transaction creation MUST fail if the referenced price hold, negotiation, or offer has expired. The storefront MUST return `410 Gone` in this case.
 9. Storefronts MUST return the complete transaction history in `GET /transactions/{id}` responses.
 10. Cancelled transactions with collected payments MUST have the storefront initiate a refund, on its own rails, within 24 hours.
+11. The confirmation window is OPTIONAL. Storefronts MAY implement it, MAY omit it entirely, and MUST NOT hold, receive, route, or move funds through it at any status value; it is a release-timing status on the transaction record, not fund custody.
