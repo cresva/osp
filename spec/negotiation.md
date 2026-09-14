@@ -1,6 +1,6 @@
-# ACP Negotiation Specification
+# OSP Negotiation Specification
 
-**ACP Version**: 3.0
+**OSP Version**: 3.0
 **Status**: Published draft
 
 ## Overview

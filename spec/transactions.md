@@ -1,11 +1,11 @@
-# ACP Transactions Specification
+# OSP Transactions Specification
 
-**ACP Version**: 3.0
+**OSP Version**: 3.0
 **Status**: Published draft
 
 ## Overview
 
-The transactions specification defines how agents create, confirm, and manage purchases through ACP-compliant storefronts. Every transaction is a record of a sale between the buyer and the storefront; payment is made directly to the storefront's own payment processor, on the storefront's own rails. Cresva never holds, receives, routes, or moves funds at any point in the lifecycle below. This document defines the complete lifecycle from creation to completion or dispute resolution.
+The transactions specification defines how agents create, confirm, and manage purchases through OSP-compliant storefronts. Every transaction is a record of a sale between the buyer and the storefront; payment is made directly to the storefront's own payment processor, on the storefront's own rails. Cresva never holds, receives, routes, or moves funds at any point in the lifecycle below. This document defines the complete lifecycle from creation to completion or dispute resolution.
 
 ## Endpoints
 
@@ -149,7 +149,7 @@ Create a new transaction.
 }
 ```
 
-The `payment` object is submitted directly to this endpoint, which is the storefront's own API. The storefront's own payment processor charges the buyer; ACP does not define, and no ACP-compliant party other than the storefront's processor ever receives, this payment.
+The `payment` object is submitted directly to this endpoint, which is the storefront's own API. The storefront's own payment processor charges the buyer; OSP does not define, and no OSP-compliant party other than the storefront's processor ever receives, this payment.
 
 ### Response
 
@@ -187,7 +187,7 @@ The `payment` object is submitted directly to this endpoint, which is the storef
 }
 ```
 
-`payment_reference` is a RECORD of where the payment happened, not a resource ACP or Cresva controls. It is OPTIONAL and MAY be omitted or filled in asynchronously once the storefront's processor confirms the charge.
+`payment_reference` is a RECORD of where the payment happened, not a resource OSP or Cresva controls. It is OPTIONAL and MAY be omitted or filled in asynchronously once the storefront's processor confirms the charge.
 
 ### Example
 
@@ -314,7 +314,7 @@ Cancel a transaction. Cancellation is only possible in `created`, `pending`, or 
 }
 ```
 
-Any `refund` is issued by the storefront's own payment processor, directly to the buyer, on the storefront's own rails. ACP does not define a refund-processing mechanism; the `refund` object here is a RECORD of the storefront's own refund, not an action Cresva performs.
+Any `refund` is issued by the storefront's own payment processor, directly to the buyer, on the storefront's own rails. OSP does not define a refund-processing mechanism; the `refund` object here is a RECORD of the storefront's own refund, not an action Cresva performs.
 
 ### Cancellation Rules
 
@@ -443,7 +443,7 @@ All state-changing transaction endpoints MUST support idempotency.
 2. All transactions MUST include an `idempotency_key`.
 3. Transaction state transitions MUST follow the state machine defined in this specification.
 4. Storefronts MUST NOT allow invalid state transitions. Invalid transitions MUST return `422 Unprocessable Entity`.
-5. Payment MUST be processed directly between the buyer and the storefront's own payment processor. No ACP-compliant party other than the storefront and its own processor MUST hold, receive, route, or move the funds involved in a transaction.
+5. Payment MUST be processed directly between the buyer and the storefront's own payment processor. No OSP-compliant party other than the storefront and its own processor MUST hold, receive, route, or move the funds involved in a transaction.
 6. Dispute evidence MUST be preserved for at least 180 days after resolution.
 7. All monetary values MUST be represented as strings with exactly two decimal places.
 8. Transaction creation MUST fail if the referenced price hold, negotiation, or offer has expired. The storefront MUST return `410 Gone` in this case.

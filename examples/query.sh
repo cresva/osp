@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ACP Protocol - Common Operations
+# OSP Protocol - Common Operations
 # Usage: Replace BASE_URL and API_KEY with your values.
 
 BASE_URL="https://example.com"
@@ -9,7 +9,7 @@ API_KEY="YOUR_API_KEY"
 # 1. Discover a storefront
 # -------------------------------------------------------------------
 echo "==> Discovering storefront..."
-curl -s "${BASE_URL}/.well-known/acp.json" | jq .
+curl -s "${BASE_URL}/.well-known/osp.json" | jq .
 
 # -------------------------------------------------------------------
 # 2. Search products

@@ -2,18 +2,18 @@
 
 ## Overview
 
-ACP is currently v3.0 in preview. This document covers responsible disclosure
+OSP is currently v3.0 in preview. This document covers responsible disclosure
 for the protocol specification and Cresva's reference implementations
-(`@cresva/sdk`, `@cresva/acp-mcp`, and the public `api.cresva.ai` endpoints).
-Third-party storefronts implementing ACP are out of scope for our security
+(`@cresva/sdk`, `@cresva/osp-mcp`, and the public `api.cresva.ai` endpoints).
+Third-party storefronts implementing OSP are out of scope for our security
 team — those should be reported to the brand operating the storefront.
 
 ## Supported Versions
 
 | Component                                | Version  | Supported |
 | ---------------------------------------- | -------- | --------- |
-| ACP Specification                        | 3.0      | ✓         |
-| `@cresva/acp-mcp`                        | 0.1.x    | ✓         |
+| OSP Specification                        | 3.0      | ✓         |
+| `@cresva/osp-mcp`                        | 0.1.x    | ✓         |
 | `@cresva/sdk`                            | 0.1.x    | ✓         |
 | Cresva Storefront API (`api.cresva.ai`)  | current  | ✓         |
 
@@ -30,9 +30,9 @@ team — those should be reported to the brand operating the storefront.
 
 ## In Scope
 
-- Vulnerabilities in the ACP specification itself (e.g., protocol-level
+- Vulnerabilities in the OSP specification itself (e.g., protocol-level
   attacks, ambiguous semantics that lead to unsafe implementations).
-- Vulnerabilities in `@cresva/sdk` and `@cresva/acp-mcp` packages on npm.
+- Vulnerabilities in `@cresva/sdk` and `@cresva/osp-mcp` packages on npm.
 - Vulnerabilities in the public `api.cresva.ai` endpoints (e.g.,
   authentication bypass, IDOR, injection, etc.).
 - Cryptographic issues in any signing or verification logic (currently
@@ -40,7 +40,7 @@ team — those should be reported to the brand operating the storefront.
 
 ## Out of Scope
 
-- Storefronts run by third-party brands implementing ACP — report to the
+- Storefronts run by third-party brands implementing OSP — report to the
   brand directly.
 - Vulnerabilities in upstream dependencies — file with the dependency
   project; we'll pick up patches as they ship.

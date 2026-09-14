@@ -1,4 +1,4 @@
-# ACP Protocol Specification
+# OSP Protocol Specification
 
 **Version**: 3.0
 **Status**: Published draft
@@ -6,7 +6,7 @@
 
 ## Overview
 
-This directory contains the full Agent Commerce Protocol (ACP) specification. ACP defines a structured interface for commerce between AI agents and storefronts, covering discovery, product search, negotiation, transactions, and trust.
+This directory contains the full Open Storefront Protocol (OSP) specification. OSP defines a structured interface for commerce between AI agents and storefronts, covering discovery, product search, negotiation, transactions, and trust.
 
 ## Version History
 
@@ -18,9 +18,9 @@ This directory contains the full Agent Commerce Protocol (ACP) specification. AC
 
 ## Specification Status
 
-ACP v3.0 is a **published draft**, written and maintained by Cresva, Inc. The specification is stable and suitable for implementation. Breaking changes are not expected but remain possible based on implementer feedback.
+OSP v3.0 is a **published draft**, written and maintained by Cresva, Inc. The specification is stable and suitable for implementation. Breaking changes are not expected but remain possible based on implementer feedback.
 
-The vocabulary here used to be W3C's: v2.0 was labelled a "Candidate Recommendation", with a ladder ending in "Standard". That was borrowed language. ACP is not on a standards track at the W3C or at any other standards body, and no body has reviewed or endorsed it, so a stage name from that process described a status this document does not hold. The ladder below is this project's own and says only what its author controls.
+The vocabulary here used to be W3C's: v2.0 was labelled a "Candidate Recommendation", with a ladder ending in "Standard". That was borrowed language. OSP is not on a standards track at the W3C or at any other standards body, and no body has reviewed or endorsed it, so a stage name from that process described a status this document does not hold. The ladder below is this project's own and says only what its author controls.
 
 Status definitions:
 
@@ -32,7 +32,7 @@ Status definitions:
 
 | Document | Description |
 |----------|-------------|
-| [Discovery](./discovery.md) | Storefront discovery via `/.well-known/acp.json` |
+| [Discovery](./discovery.md) | Storefront discovery via `/.well-known/osp.json` |
 | [Products](./products.md) | Product listing, search, and structured agent queries |
 | [Negotiation](./negotiation.md) | Price negotiation, offers, bundles, and price holds |
 | [Transactions](./transactions.md) | Transaction lifecycle and dispute resolution |
@@ -57,7 +57,7 @@ All request and response bodies use JSON (`application/json`). All timestamps us
 
 ## Implementer Notes
 
-- The discovery document (`/.well-known/acp.json`) is the entry point for all ACP interactions
+- The discovery document (`/.well-known/osp.json`) is the entry point for all OSP interactions
 - Storefronts are not required to implement all endpoints; the discovery document declares supported capabilities
 - All endpoints that modify state MUST be idempotent when called with the same idempotency key
 - Rate limits are declared in the discovery document and enforced per-agent

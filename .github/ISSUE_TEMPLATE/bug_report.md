@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug in the ACP specification or reference implementations
+about: Report a bug in the OSP specification or reference implementations
 title: "[Bug] "
 labels: bug
 assignees: ''
@@ -10,7 +10,7 @@ assignees: ''
 
 A clear description of the bug.
 
-## ACP Version
+## OSP Version
 
 - Spec version: (e.g., 2.0)
 - Endpoint: (e.g., POST /negotiate)
@@ -31,7 +31,7 @@ What actually happened. Include relevant request/response payloads if applicable
 
 ## Environment
 
-- Platform/SDK: (e.g., curl, @cresva/acp-client v0.1.0)
+- Platform/SDK: (e.g., curl, @cresva/osp v0.1.0)
 - Runtime: (e.g., Node.js 20, Python 3.12)
 - OS: (e.g., macOS 14, Ubuntu 22.04)
 

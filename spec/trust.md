@@ -1,11 +1,11 @@
-# ACP Trust Specification
+# OSP Trust Specification
 
-**ACP Version**: 3.0
+**OSP Version**: 3.0
 **Status**: Published draft
 
 ## Overview
 
-The trust specification defines how reputation is computed, shared, and used across the ACP network. Trust is federated: no single platform controls trust scores. Scores are derived from transaction history, response quality, and verification status across all participating platforms.
+The trust specification defines how reputation is computed, shared, and used across the OSP network. Trust is federated: no single platform controls trust scores. Scores are derived from transaction history, response quality, and verification status across all participating platforms.
 
 ## Endpoints
 
@@ -262,7 +262,7 @@ Get an aggregated feedback summary for an entity.
 
 ### How Federation Works
 
-Trust in ACP is not centralized. Multiple platforms participate in the trust network, and scores are computed across all of them:
+Trust in OSP is not centralized. Multiple platforms participate in the trust network, and scores are computed across all of them:
 
 1. **Local signals**: Each platform records transactions, disputes, and feedback for entities that interact through it
 2. **Signal sharing**: Platforms periodically share anonymized trust signals with the federation
@@ -271,7 +271,7 @@ Trust in ACP is not centralized. Multiple platforms participate in the trust net
 
 ### Federation Protocol
 
-Platforms that participate in ACP trust federation MUST:
+Platforms that participate in OSP trust federation MUST:
 
 1. Share anonymized transaction completion and dispute rates on a daily basis
 2. Accept trust signals from other federated platforms
@@ -280,11 +280,11 @@ Platforms that participate in ACP trust federation MUST:
 
 ### Trust Portability
 
-An entity's trust score is portable across all ACP-participating platforms. When an agent with a `trusted` tier on Platform A interacts with a storefront on Platform B, Platform B SHOULD honor the federated trust score. Platforms MAY apply a confidence adjustment for entities with limited local history.
+An entity's trust score is portable across all OSP-participating platforms. When an agent with a `trusted` tier on Platform A interacts with a storefront on Platform B, Platform B SHOULD honor the federated trust score. Platforms MAY apply a confidence adjustment for entities with limited local history.
 
 ## Requirements
 
-1. All ACP platforms MUST compute trust scores using the weighted formula defined in this specification.
+1. All OSP platforms MUST compute trust scores using the weighted formula defined in this specification.
 2. Trust scores MUST be updated at least once per day.
 3. Trust tiers MUST use the score ranges defined in this specification.
 4. Platforms MUST NOT expose raw trust signals that could identify individual transaction participants.

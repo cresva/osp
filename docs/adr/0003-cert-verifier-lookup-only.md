@@ -4,7 +4,7 @@
 
 ## Context
 
-ACP defines a Trust Score that brands earn through real signals
+OSP defines a Trust Score that brands earn through real signals
 (transactions, fulfillment, disputes). The natural distribution mechanism is
 signed certificates that any agent can verify cryptographically without
 calling Cresva's API. Real signing requires key management, JWKS hosting,

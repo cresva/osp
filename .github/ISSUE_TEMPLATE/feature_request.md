@@ -1,6 +1,6 @@
 ---
 name: Feature Request / Protocol Proposal
-about: Propose a new feature or change to the ACP specification
+about: Propose a new feature or change to the OSP specification
 title: "[Proposal] "
 labels: enhancement, proposal
 assignees: ''

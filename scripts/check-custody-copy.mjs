@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Custody guard: ACP never holds, receives, routes, finances, insures, or
+// Custody guard: OSP never holds, receives, routes, finances, insures, or
 // pays out funds (founder decision, 2026-08-29). This scans the spec, the
 // top-level docs, and the examples for language that says or implies
 // otherwise.
@@ -51,13 +51,13 @@ const FORBIDDEN = [
 
 // Every line, in every scanned file, that is allowed to contain a forbidden
 // term today - because it is the denial itself, or a changelog line
-// explaining what was removed and why, not a claim that ACP still does it.
+// explaining what was removed and why, not a claim that OSP still does it.
 // Exact text match (trimmed), so an edit to the line drops it from this list
 // and the guard fires until the new text is reviewed and re-added here.
 const ALLOWED_LINES = new Set([
   '| 2.0 | 2026-02-15 | Superseded | Added negotiation protocol, federated trust system, escrow mechanics, structured agent queries |',
   '| 3.0 | 2026-08-29 | Published draft | Removed escrow mechanics (the `escrow` capability, the `escrowed` transaction state, and the `escrow/release` and `escrow/dispute` endpoints) and the "Extended escrow" trust-tier capability. Cresva does not hold, receive, route, finance, insure, or pay out funds; it facilitates discovery, negotiation, and order handoff, and the buyer pays the storefront directly on the storefront\'s own payment rails. Disputes are now raised directly via `POST /transactions/{id}/dispute` and resolved without any fund release, freeze, or distribution by Cresva. Added an OPTIONAL, status-only confirmation window (`confirmation_window.status`: `pending_confirmation` / `confirmed` / `disputed`, via `POST /transactions/{id}/confirmation-window/confirm` and `.../dispute`) as a release-timing status a storefront may offer, replacing what escrow used to gesture at without any fund custody. Breaking change for any implementer that declared `capabilities.escrow: true` or called the removed escrow endpoints. |',
-  "**Payments** are never Cresva's to hold. ACP does not define an escrow or settlement flow, and Cresva never holds, receives, routes, finances, insures, or pays out funds. The buyer pays the storefront directly, through the storefront's own payment processor, on the storefront's own rails. A transaction record may note that a payment happened elsewhere (for example, a payment provider and external reference id), but that is a record, not custody. Anyone processing payment is responsible for the money-transmission licensing it requires in their own jurisdiction; ACP requires none of Cresva, because Cresva is not a party to the payment.",
+  "**Payments** are never Cresva's to hold. OSP does not define an escrow or settlement flow, and Cresva never holds, receives, routes, finances, insures, or pays out funds. The buyer pays the storefront directly, through the storefront's own payment processor, on the storefront's own rails. A transaction record may note that a payment happened elsewhere (for example, a payment provider and external reference id), but that is a record, not custody. Anyone processing payment is responsible for the money-transmission licensing it requires in their own jurisdiction; OSP requires none of Cresva, because Cresva is not a party to the payment.",
 ]);
 
 let violations = [];

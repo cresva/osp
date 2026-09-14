@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-ADRs document the **why** behind significant architectural choices in the ACP
+ADRs document the **why** behind significant architectural choices in the OSP
 protocol and Cresva's reference implementations. Each ADR follows the
 [Michael Nygard format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
 with `Status`, `Context`, `Decision`, and `Consequences` sections.

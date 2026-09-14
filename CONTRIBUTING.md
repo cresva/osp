@@ -1,22 +1,22 @@
-# Contributing to ACP
+# Contributing to OSP
 
-Thank you for your interest in contributing to the Agent Commerce Protocol. ACP is an open protocol, and contributions of all kinds are welcome.
+Thank you for your interest in contributing to the Open Storefront Protocol. OSP is an open protocol, and contributions of all kinds are welcome.
 
 ## Reporting Issues
 
-Use [GitHub Issues](https://github.com/cresva/acp/issues) to report bugs or problems with the specification. When filing an issue, include:
+Use [GitHub Issues](https://github.com/cresva/osp/issues) to report bugs or problems with the specification. When filing an issue, include:
 
 - A clear, descriptive title
 - Steps to reproduce (for implementation bugs)
 - Expected vs. actual behavior
-- The ACP version and endpoint involved
+- The OSP version and endpoint involved
 - Any relevant request/response payloads (redact credentials)
 
 ## Proposing Protocol Changes (RFC Process)
 
-Significant changes to the ACP specification follow an RFC (Request for Comments) process:
+Significant changes to the OSP specification follow an RFC (Request for Comments) process:
 
-1. **Open a Discussion** - Start a thread in [GitHub Discussions](https://github.com/cresva/acp/discussions) under the "Protocol Proposals" category. Describe the problem, your proposed solution, and any alternatives you considered.
+1. **Open a Discussion** - Start a thread in [GitHub Discussions](https://github.com/cresva/osp/discussions) under the "Protocol Proposals" category. Describe the problem, your proposed solution, and any alternatives you considered.
 
 2. **Community Feedback** - Allow at least 14 days for community discussion. Engage with feedback and refine the proposal.
 
@@ -57,7 +57,7 @@ Significant changes to the ACP specification follow an RFC (Request for Comments
 
 ### PR Checklist
 
-- [ ] Changes are consistent with the ACP specification style
+- [ ] Changes are consistent with the OSP specification style
 - [ ] All JSON examples are valid
 - [ ] curl examples are runnable (against a hypothetical endpoint)
 - [ ] RFC 2119 language is used correctly in spec documents
@@ -80,7 +80,7 @@ Proposal -> Discussion -> Draft PR -> Review -> Merge -> Release
 To work with the specification locally:
 
 ```bash
-git clone https://github.com/cresva/acp.git
+git clone https://github.com/cresva/osp.git
 cd acp
 ```
 
@@ -88,10 +88,10 @@ The specification is written in Markdown. No build tools are required.
 
 ## Code of Conduct
 
-All participants in the ACP community are expected to be respectful and constructive. Harassment, discrimination, and disruptive behavior are not tolerated.
+All participants in the OSP community are expected to be respectful and constructive. Harassment, discrimination, and disruptive behavior are not tolerated.
 
 ## Questions?
 
-- [GitHub Discussions](https://github.com/cresva/acp/discussions) for protocol questions
-- [GitHub Issues](https://github.com/cresva/acp/issues) for bugs
+- [GitHub Discussions](https://github.com/cresva/osp/discussions) for protocol questions
+- [GitHub Issues](https://github.com/cresva/osp/issues) for bugs
 - [developers.cresva.ai](https://developers.cresva.ai) for implementation documentation

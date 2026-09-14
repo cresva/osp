@@ -1,11 +1,11 @@
-# ACP Products Specification
+# OSP Products Specification
 
-**ACP Version**: 3.0
+**OSP Version**: 3.0
 **Status**: Published draft
 
 ## Overview
 
-The products specification defines how agents discover, search, and query products from ACP-compliant storefronts. It covers basic product listing, full-text search, and structured agent queries with intent.
+The products specification defines how agents discover, search, and query products from OSP-compliant storefronts. It covers basic product listing, full-text search, and structured agent queries with intent.
 
 ## Endpoints
 

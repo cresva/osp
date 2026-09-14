@@ -1,4 +1,4 @@
-// ACP Agent Client - Minimal TypeScript Example
+// OSP Agent Client - Minimal TypeScript Example
 // Discovers a storefront, searches products, and completes a transaction.
 
 const BASE_URL = "https://example.com";
@@ -18,7 +18,7 @@ interface Product {
 
 // Step 1: Discover the storefront
 async function discover(domain: string) {
-  const res = await fetch(`${domain}/.well-known/acp.json`);
+  const res = await fetch(`${domain}/.well-known/osp.json`);
   return res.json();
 }
 
@@ -74,7 +74,12 @@ async function createTransaction(baseUrl: string, product: Product) {
 // Run the agent flow
 async function main() {
   const config = await discover(BASE_URL);
-  console.log(`Connected to ${config.storefront.name} (ACP ${config.acp_version})`);
+  // Reads the canonical key and falls back to the deprecated alias, which is
+  // exactly what the spec asks agents to do: a storefront that published
+  // before the rename may still be emitting only `acp_version`.
+  console.log(
+    `Connected to ${config.storefront.name} (OSP ${config.osp_version ?? config.acp_version})`,
+  );
 
   const results = await search(BASE_URL, "sustainable sneakers", "150.00");
   const products: Product[] = results.results.map((r: { product: Product }) => r.product);

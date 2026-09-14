@@ -1,15 +1,25 @@
-# Agent Commerce Protocol (ACP)
+# Open Storefront Protocol (OSP)
 
 An open protocol for structured commerce between AI agents and storefronts.
 
-[![ACP Version](https://img.shields.io/badge/ACP-v3.0-blue.svg)](https://github.com/cresva/acp/tree/main/spec)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/cresva/acp/blob/main/LICENSE)
-[![Spec Status](https://img.shields.io/badge/Spec-Published_draft-orange.svg)](https://github.com/cresva/acp/tree/main/spec)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/cresva/acp/blob/main/CONTRIBUTING.md)
+## Why the name changed
+
+**This protocol was called the Agent Commerce Protocol (ACP) until September 2026. It is now the Open Storefront Protocol (OSP).**
+
+The old name collided with somebody else's. The **Agentic Commerce Protocol**, also abbreviated ACP, is maintained by OpenAI and Stripe, published under Apache 2.0 at [agenticcommerce.dev](https://www.agenticcommerce.dev/), and is the better known of the two. Two different specifications sharing one acronym is a problem for the reader rather than for us: a merchant told to "implement ACP" could not tell which document was meant, and neither could a search engine.
+
+The new name also says what this is for. OSP is not a distribution channel. It is the interface a storefront publishes so that an agent reads the merchant's own terms, the floors, caps, offers and approvals, rather than inferring them from a product page.
+
+**Nothing about the old name stops working.** Storefronts should keep serving `/.well-known/acp.json` alongside `/.well-known/osp.json`, and keep emitting `acp_version` alongside `osp_version`. The GitHub repository moved from `cresva/acp` to `cresva/osp`, and GitHub redirects the old URL for both web and git remotes. See [`spec/discovery.md`](./spec/discovery.md) for what a storefront must serve.
+
+[![OSP Version](https://img.shields.io/badge/OSP-v3.0-blue.svg)](https://github.com/cresva/osp/tree/main/spec)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/cresva/osp/blob/main/LICENSE)
+[![Spec Status](https://img.shields.io/badge/Spec-Published_draft-orange.svg)](https://github.com/cresva/osp/tree/main/spec)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/cresva/osp/blob/main/CONTRIBUTING.md)
 
 ## Status
 
-ACP v3.0 is a **published draft, written and maintained by Cresva, Inc.** It is
+OSP v3.0 is a **published draft, written and maintained by Cresva, Inc.** It is
 not on a standards track at any standards body, and terms from the W3C process
 such as "Candidate Recommendation" do not apply to it.
 
@@ -20,13 +30,13 @@ this document uses the present tense about trust federation or agent
 behaviour, it is describing what the specification defines rather than
 something currently running.
 
-## What is ACP?
+## What is OSP?
 
 AI agents are becoming the primary interface for consumer commerce. Systems like ChatGPT, Claude, and Gemini increasingly handle product discovery, comparison, and purchasing on behalf of users. But there is no standard protocol for how these agents interact with brands and retailers. Each integration is bespoke, fragile, and opaque.
 
-ACP defines a structured, machine-readable interface for agent-to-storefront commerce. It covers the full transaction lifecycle: discovery, product search, price negotiation, transaction execution, and post-purchase feedback. Any AI platform can integrate with any ACP-compliant storefront without custom code.
+OSP defines a structured, machine-readable interface for agent-to-storefront commerce. It covers the full transaction lifecycle: discovery, product search, price negotiation, transaction execution, and post-purchase feedback. Any AI platform can integrate with any OSP-compliant storefront without custom code.
 
-The protocol is designed for trust at scale. It specifies a federated trust system for tracking reputation across platforms, and structured negotiation for dynamic pricing without back-channel deals. **Cresva never holds, receives, routes, or moves funds.** ACP facilitates discovery, negotiation, and order handoff; the buyer pays the storefront directly, on the storefront's own payment rails. A transaction record may note that a payment happened elsewhere (for example, a payment provider and external reference id), but that is a record, not custody.
+The protocol is designed for trust at scale. It specifies a federated trust system for tracking reputation across platforms, and structured negotiation for dynamic pricing without back-channel deals. **Cresva never holds, receives, routes, or moves funds.** OSP facilitates discovery, negotiation, and order handoff; the buyer pays the storefront directly, on the storefront's own payment rails. A transaction record may note that a payment happened elsewhere (for example, a payment provider and external reference id), but that is a record, not custody.
 
 ## Quick Example
 
@@ -34,7 +44,7 @@ Discover a storefront and search for products:
 
 ```bash
 # 1. Discover the storefront
-curl https://example.com/.well-known/acp.json
+curl https://example.com/.well-known/osp.json
 
 # 2. Search for products
 curl "https://example.com/api/storefront/search?q=sustainable+sneakers&limit=5" \
@@ -58,7 +68,7 @@ curl -X POST https://example.com/api/storefront/query \
 ```
 Agent                                    Storefront
   |                                          |
-  |  1. GET /.well-known/acp.json            |
+  |  1. GET /.well-known/osp.json            |
   |  --------- DISCOVER ------------------>  |
   |  <-------- capabilities, endpoints ----  |
   |                                          |
@@ -76,28 +86,28 @@ Agent                                    Storefront
   |                                          |
 ```
 
-1. **Discovery** - The agent resolves `/.well-known/acp.json` to learn what the storefront supports
+1. **Discovery** - The agent resolves `/.well-known/osp.json` to learn what the storefront supports
 2. **Query** - The agent searches or queries products using structured intent
 3. **Negotiate** - The agent and storefront negotiate pricing, bundles, or terms
 4. **Transact** - The purchase executes; the buyer pays the storefront directly, on the storefront's own payment rails
 
 ## Core Concepts
 
-**Storefronts** are brands or retailers that expose their product catalog and transaction capabilities through ACP-compliant endpoints. A storefront publishes a discovery document and implements the protocol endpoints it supports.
+**Storefronts** are brands or retailers that expose their product catalog and transaction capabilities through OSP-compliant endpoints. A storefront publishes a discovery document and implements the protocol endpoints it supports.
 
-**Agents** are AI systems that act on behalf of consumers. They discover storefronts, search for products, negotiate terms, and execute transactions. Any AI platform can implement an ACP agent client.
+**Agents** are AI systems that act on behalf of consumers. They discover storefronts, search for products, negotiate terms, and execute transactions. Any AI platform can implement an OSP agent client.
 
 **Trust Scores** are federated reputation metrics, specified to be computed across participating platforms. Scores range from 0 to 1 and are intended to gate features such as negotiation and priority pricing. The design puts trust under no single platform's control; today Cresva is the only implementer, so that property is a goal of the design rather than a description of a running federation.
 
 **Negotiation** is a structured protocol for dynamic pricing between agents and storefronts. It supports proposals, counteroffers, acceptance, and rejection with defined state transitions and time-to-live constraints.
 
-**Payments** are never Cresva's to hold. ACP does not define an escrow or settlement flow, and Cresva never holds, receives, routes, finances, insures, or pays out funds. The buyer pays the storefront directly, through the storefront's own payment processor, on the storefront's own rails. A transaction record may note that a payment happened elsewhere (for example, a payment provider and external reference id), but that is a record, not custody. Anyone processing payment is responsible for the money-transmission licensing it requires in their own jurisdiction; ACP requires none of Cresva, because Cresva is not a party to the payment.
+**Payments** are never Cresva's to hold. OSP does not define an escrow or settlement flow, and Cresva never holds, receives, routes, finances, insures, or pays out funds. The buyer pays the storefront directly, through the storefront's own payment processor, on the storefront's own rails. A transaction record may note that a payment happened elsewhere (for example, a payment provider and external reference id), but that is a record, not custody. Anyone processing payment is responsible for the money-transmission licensing it requires in their own jurisdiction; OSP requires none of Cresva, because Cresva is not a party to the payment.
 
 ## Protocol Specification
 
-The full protocol specification is maintained in the [`/spec`](./spec) directory. The current version is **ACP v3.0**, a published draft.
+The full protocol specification is maintained in the [`/spec`](./spec) directory. The current version is **OSP v3.0**, a published draft.
 
-- [Discovery](./spec/discovery.md) - Storefront discovery via `/.well-known/acp.json`
+- [Discovery](./spec/discovery.md) - Storefront discovery via `/.well-known/osp.json`
 - [Products](./spec/products.md) - Product listing, search, and structured queries
 - [Negotiation](./spec/negotiation.md) - Price negotiation, offers, and bundles
 - [Transactions](./spec/transactions.md) - Transaction lifecycle and dispute resolution
@@ -108,12 +118,12 @@ The full protocol specification is maintained in the [`/spec`](./spec) directory
 ### For Brands (Storefronts)
 
 1. **Create a storefront** on [Cresva](https://cresva.ai) and configure your product catalog
-2. **Publish your discovery document** at `/.well-known/acp.json` with your supported endpoints and capabilities
+2. **Publish your discovery document** at `/.well-known/osp.json` with your supported endpoints and capabilities
 3. **Start receiving agent queries** - AI platforms will discover and interact with your storefront automatically
 
 ### For AI Platforms (Agents)
 
-1. **Discover storefronts** by resolving `/.well-known/acp.json` at any ACP-compliant domain
+1. **Discover storefronts** by resolving `/.well-known/osp.json` at any OSP-compliant domain
 2. **Query products** using the search and structured query endpoints returned in the discovery document
 3. **Complete transactions** through the negotiation and transaction flow; the buyer pays the storefront directly, on the storefront's own payment rails
 
@@ -125,7 +135,7 @@ Full API documentation, SDKs, and integration guides are available at [developer
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/.well-known/acp.json` | Discover storefront capabilities and endpoints |
+| `GET` | `/.well-known/osp.json` | Discover storefront capabilities and endpoints |
 | `GET` | `/products` | List products with pagination and filtering |
 | `GET` | `/products/{id}` | Get a single product by ID |
 | `GET` | `/search` | Full-text search with filters |
@@ -156,14 +166,14 @@ All endpoints are relative to the base URL provided in the discovery document. S
 
 ## Trust System
 
-ACP specifies a federated trust model in which trust scores are computed across participating platforms rather than controlled by any single entity.
+OSP specifies a federated trust model in which trust scores are computed across participating platforms rather than controlled by any single entity.
 
-This is design intent. No platform other than Cresva implements ACP trust scoring today, and with no recorded transactions there is no cross-platform history to aggregate, so the federation described below does not yet exist.
+This is design intent. No platform other than Cresva implements OSP trust scoring today, and with no recorded transactions there is no cross-platform history to aggregate, so the federation described below does not yet exist.
 
 - **Score range**: 0.0 to 1.0
 - **Tiers**: `new` (0.0-0.3), `verified` (0.3-0.6), `trusted` (0.6-0.85), `premium` (0.85-1.0)
 - **Inputs**: Transaction history, response quality, dispute rate, platform verification status
-- **Federation**: scores are specified to aggregate data from ACP-participating platforms via a shared trust ledger
+- **Federation**: scores are specified to aggregate data from OSP-participating platforms via a shared trust ledger
 
 In the design, higher trust unlocks capabilities like negotiation, priority pricing and higher rate limits. See the [Trust specification](./spec/trust.md) for details.
 
@@ -173,26 +183,28 @@ Official SDKs (coming soon):
 
 | Language | Package | Status |
 |----------|---------|--------|
-| JavaScript/TypeScript | `@cresva/acp-client` | In development |
-| Python | `cresva-acp` | In development |
-| Go | `github.com/cresva/acp-go` | Planned |
+| JavaScript/TypeScript | `@cresva/osp` | Published. Succeeds `@cresva/acp`, which stays on npm and is deprecated in place. |
+| Python | `cresva-osp` | In development |
+| Go | `github.com/cresva/osp-go` | Planned |
+
+The JavaScript client was listed here as `@cresva/acp-client` while the package actually published to npm was `@cresva/acp`. The name in this table was never the published one; `@cresva/osp` is.
 
 ## Community
 
 - **Developer Portal**: [developers.cresva.ai](https://developers.cresva.ai)
 - **Protocol Spec**: [`/spec`](./spec) in this repository
-- **Issues**: [GitHub Issues](https://github.com/cresva/acp/issues) for bugs and protocol feedback
-- **Discussions**: [GitHub Discussions](https://github.com/cresva/acp/discussions) for questions and proposals
+- **Issues**: [GitHub Issues](https://github.com/cresva/osp/issues) for bugs and protocol feedback
+- **Discussions**: [GitHub Discussions](https://github.com/cresva/osp/discussions) for questions and proposals
 - **X**: [@cresvaai](https://x.com/cresvaai)
 
 ## Contributing
 
-ACP is published under an open licence, which means anyone may implement, fork or extend it without permission. It is not community-governed: every commit to date is Cresva's and there are no outside contributors yet. Contributions are genuinely welcome, from typo fixes to new protocol proposals. See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines on reporting issues, proposing changes, and submitting pull requests.
+OSP is published under an open licence, which means anyone may implement, fork or extend it without permission. It is not community-governed: every commit to date is Cresva's and there are no outside contributors yet. Contributions are genuinely welcome, from typo fixes to new protocol proposals. See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines on reporting issues, proposing changes, and submitting pull requests.
 
 ## License
 
-ACP is released under the [MIT License](./LICENSE).
+OSP is released under the [MIT License](./LICENSE).
 
 ---
 
-ACP is written and maintained by [Cresva, Inc.](https://cresva.ai)
+OSP is written and maintained by [Cresva, Inc.](https://cresva.ai)
