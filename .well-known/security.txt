@@ -1,8 +1,6 @@
-# RFC 9116 security.txt — see ./SECURITY.md for the human-readable version.
-Contact: mailto:security@cresva.ai
-Expires: 2027-04-30T00:00:00Z
-Encryption: https://github.com/cresva/osp/blob/main/SECURITY.md#pgp
-Acknowledgments: https://github.com/cresva/osp/security/advisories
+# RFC 9116. The human-readable policy is https://cresva.ai/security/disclosure
+Contact: mailto:hello@cresva.ai
+Expires: 2027-05-29T00:00:00.000Z
+Policy: https://cresva.ai/security/disclosure
 Preferred-Languages: en
-Canonical: https://github.com/cresva/osp/blob/main/.well-known/security.txt
-Policy: https://github.com/cresva/osp/blob/main/SECURITY.md
+Canonical: https://cresva.ai/.well-known/security.txt

@@ -1,6 +1,10 @@
 # 0001 — Use `api.cresva.ai` as the canonical public host for OSP endpoints
 
 - **Status:** Accepted (2026-04-30)
+- **Status note (2026-12-01):** not what the implementation does. Cresva's
+  discovery documents publish `storefront_url` on `cresva.ai`
+  (`https://cresva.ai/api/storefront/<brand id>`), and that is the host to use.
+  `api.cresva.ai` still answers.
 
 ## Context
 

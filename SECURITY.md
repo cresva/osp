@@ -1,64 +1,21 @@
-# Security Policy
+# Security
 
-## Overview
+Cresva has one security policy: **https://cresva.ai/security/disclosure**.
+It covers this repository and the package published from it:
 
-OSP is currently v3.0 in preview. This document covers responsible disclosure
-for the protocol specification and Cresva's reference implementations
-(`@cresva/sdk`, `@cresva/osp-mcp`, and the public `api.cresva.ai` endpoints).
-Third-party storefronts implementing OSP are out of scope for our security
-team — those should be reported to the brand operating the storefront.
+- [`@cresva/osp`](https://www.npmjs.com/package/@cresva/osp) on npm
 
-## Supported Versions
+## Reporting a vulnerability
 
-| Component                                | Version  | Supported |
-| ---------------------------------------- | -------- | --------- |
-| OSP Specification                        | 3.0      | ✓         |
-| `@cresva/osp-mcp`                        | 0.1.x    | ✓         |
-| `@cresva/sdk`                            | 0.1.x    | ✓         |
-| Cresva Storefront API (`api.cresva.ai`)  | current  | ✓         |
+Email **hello@cresva.ai** with "Security" in the subject: what you found,
+where, and the steps to reproduce it. Please do not open a public issue for a
+vulnerability.
 
-## Reporting a Vulnerability
+We acknowledge reports within 5 business days.
 
-- Email: **security@cresva.ai**
-- Expect acknowledgment within **72 hours**.
-- Initial triage within **14 days**.
-- Coordinated disclosure for High/Critical issues within **90 days**.
-- We don't currently run a paid bug bounty program, but we credit researchers
-  in security advisories at their discretion.
-- For sensitive reports, request our PGP public key via the same email. PGP
-  support is being added incrementally.
+Please do not access or change data that is not yours, do not degrade the
+service, and give us a reasonable time to fix the issue before you publish it.
+We will not pursue legal action against research done in good faith that
+follows these rules. There is no paid bug bounty today.
 
-## In Scope
-
-- Vulnerabilities in the OSP specification itself (e.g., protocol-level
-  attacks, ambiguous semantics that lead to unsafe implementations).
-- Vulnerabilities in `@cresva/sdk` and `@cresva/osp-mcp` packages on npm.
-- Vulnerabilities in the public `api.cresva.ai` endpoints (e.g.,
-  authentication bypass, IDOR, injection, etc.).
-- Cryptographic issues in any signing or verification logic (currently
-  lookup-only — JWT signing arrives in v2).
-
-## Out of Scope
-
-- Storefronts run by third-party brands implementing OSP — report to the
-  brand directly.
-- Vulnerabilities in upstream dependencies — file with the dependency
-  project; we'll pick up patches as they ship.
-- Theoretical attacks without a working proof of concept.
-- Denial-of-service against demo brands or rate-limited public endpoints.
-- Social engineering, physical attacks, or attacks requiring privileged
-  network position.
-- Issues in beta features explicitly marked "preview" in our docs. We
-  welcome feedback but won't expedite fixes for these.
-
-<a id="safe-harbor"></a>
-## Safe Harbor
-
-We will not pursue legal action against researchers who report in good faith,
-follow this policy, and avoid privacy violations or service disruption.
-
-<a id="pgp"></a>
-## PGP
-
-PGP support is being added incrementally. Until a public key is published
-here, request one by emailing security@cresva.ai.
+The machine-readable contact is https://cresva.ai/.well-known/security.txt.

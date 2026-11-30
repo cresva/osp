@@ -26,5 +26,5 @@ cryptographically signed. The data shape (`tier`, `score`, `components`,
   Agents cannot offline-verify.
 - We get to ship the protocol surface and start collecting design-partner
   feedback before investing in signing infrastructure.
-- The eventual move to signed JWTs (v2) is a non-breaking additive change —
+- An eventual move to signed JWTs would be a non-breaking additive change —
   `verification_method: "signed"` becomes possible alongside `"lookup"`.

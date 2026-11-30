@@ -23,9 +23,12 @@ OSP v3.0 is a **published draft, written and maintained by Cresva, Inc.** It is
 not on a standards track at any standards body, and terms from the W3C process
 such as "Candidate Recommendation" do not apply to it.
 
-The specification is complete and the reference endpoints are implemented.
-**Nothing has transacted through the protocol yet**: there are no live
-storefront deployments, no recorded agent sessions and no transactions. Where
+The specification is complete and Cresva's reference endpoints are
+implemented. **No merchant storefront is live on the protocol yet**: the only
+orders placed through it are Cresva's own test orders on its development
+store. Cresva's implementation does not yet match every detail of this draft;
+[`spec/README.md`](./spec/README.md#where-cresvas-implementation-differs)
+lists where. Where
 this document uses the present tense about trust federation or agent
 behaviour, it is describing what the specification defines rather than
 something currently running.
@@ -43,16 +46,18 @@ The protocol is designed for trust at scale. It specifies a federated trust syst
 Discover a storefront and search for products:
 
 ```bash
-# 1. Discover the storefront
+# 1. Discover the storefront. The answer's storefront_url is the base for
+#    every endpoint below (on Cresva: https://cresva.ai/api/storefront/<brand id>).
 curl https://example.com/.well-known/osp.json
+BASE="<storefront_url from the discovery document>"
 
 # 2. Search for products
-curl "https://example.com/api/storefront/search?q=sustainable+sneakers&limit=5" \
+curl "$BASE/search?q=sustainable+sneakers&limit=5" \
   -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Accept: application/json"
 
 # 3. Query with agent intent
-curl -X POST https://example.com/api/storefront/query \
+curl -X POST "$BASE/query" \
   -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -140,8 +145,8 @@ Full API documentation, SDKs, and integration guides are available at [developer
 | `GET` | `/products/{id}` | Get a single product by ID |
 | `GET` | `/search` | Full-text search with filters |
 | `POST` | `/query` | Structured agent query with intent |
-| `GET` | `/recommend/{id}` | Get product recommendations |
-| `POST` | `/compare` | Compare multiple products |
+| `GET` | `/recommend?product_id={id}` | Get product recommendations |
+| `GET` | `/compare?ids={id},{id}` | Compare two to five products |
 | `GET` | `/reviews/{id}` | Get product reviews |
 | `POST` | `/pricing` | Get dynamic pricing for a product |
 | `POST` | `/pricing/hold` | Hold a price for a limited time |
@@ -150,19 +155,19 @@ Full API documentation, SDKs, and integration guides are available at [developer
 | `GET` | `/offers/{id}` | Get a specific offer |
 | `POST` | `/offers/{id}/claim` | Claim an offer |
 | `GET` | `/bundles` | List available bundles |
-| `GET` | `/bundles/{id}` | Get a specific bundle |
+| `GET` | `/bundles/for-product/{productId}` | List bundles that include a product |
 | `POST` | `/transactions` | Create a new transaction |
 | `GET` | `/transactions/{id}` | Get transaction status |
 | `POST` | `/transactions/{id}/confirm` | Confirm a transaction |
 | `POST` | `/transactions/{id}/cancel` | Cancel a transaction |
-| `POST` | `/transactions/{id}/dispute` | Dispute a transaction |
+| `POST` | `/transactions/{id}/confirmation-window/dispute` | Dispute a transaction inside its confirmation window |
 | `GET` | `/trust` | Get trust score for current entity |
-| `GET` | `/trust/compare` | Compare trust scores |
+| `GET` | `/trust/compare?brands={id},{id}` | Compare trust scores (see below) |
 | `POST` | `/feedback` | Submit transaction feedback |
-| `GET` | `/feedback/summary` | Get feedback summary |
+| `GET` | `/feedback` | Get the storefront's feedback summary |
 | `GET` | `/health` | Health check |
 
-All endpoints are relative to the base URL provided in the discovery document. See the [full specification](./spec) for request/response schemas.
+All endpoints are relative to the `storefront_url` in the discovery document, except `/health` and `/trust/compare`, which take no brand and sit at `https://cresva.ai/api/storefront/health` and `https://cresva.ai/api/storefront/trust/compare`. See the [full specification](./spec) for request/response schemas, and [where Cresva's implementation differs](./spec/README.md#where-cresvas-implementation-differs).
 
 ## Trust System
 
@@ -170,8 +175,8 @@ OSP specifies a federated trust model in which trust scores are computed across 
 
 This is design intent. No platform other than Cresva implements OSP trust scoring today, and with no recorded transactions there is no cross-platform history to aggregate, so the federation described below does not yet exist.
 
-- **Score range**: 0.0 to 1.0
-- **Tiers**: `new` (0.0-0.3), `verified` (0.3-0.6), `trusted` (0.6-0.85), `premium` (0.85-1.0)
+- **Score range**: 0 to 100
+- **Tiers** (Cresva's implementation): `platinum` (90 and above), `gold` (75 and above), `silver` (60 and above), `bronze` (40 and above); below 40 a storefront is `unrated`
 - **Inputs**: Transaction history, response quality, dispute rate, platform verification status
 - **Federation**: scores are specified to aggregate data from OSP-participating platforms via a shared trust ledger
 
@@ -179,15 +184,11 @@ In the design, higher trust unlocks capabilities like negotiation, priority pric
 
 ## SDKs
 
-Official SDKs (coming soon):
+| Language | Package | Install |
+|----------|---------|---------|
+| JavaScript/TypeScript | [`@cresva/osp`](https://www.npmjs.com/package/@cresva/osp) on npm | `npm install @cresva/osp` |
 
-| Language | Package | Status |
-|----------|---------|--------|
-| JavaScript/TypeScript | `@cresva/osp` | Published. Succeeds `@cresva/acp`, which stays on npm and is deprecated in place. |
-| Python | `cresva-osp` | In development |
-| Go | `github.com/cresva/osp-go` | Planned |
-
-The JavaScript client was listed here as `@cresva/acp-client` while the package actually published to npm was `@cresva/acp`. The name in this table was never the published one; `@cresva/osp` is.
+`@cresva/osp` succeeds `@cresva/acp`, which stays on npm and is deprecated in place.
 
 ## Community
 

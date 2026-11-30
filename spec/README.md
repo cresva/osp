@@ -62,6 +62,34 @@ All request and response bodies use JSON (`application/json`). All timestamps us
 - All endpoints that modify state MUST be idempotent when called with the same idempotency key
 - Rate limits are declared in the discovery document and enforced per-agent
 
+## Where Cresva's implementation differs
+
+Cresva's storefront API (`https://cresva.ai/api/storefront/<brand id>`) is the
+only implementation of OSP today, and it does not yet match this draft in the
+places below (checked against the deployed code on 2026-12-01). Until the two
+are reconciled, an agent talking to a Cresva storefront should follow the
+implementation column.
+
+| Area | This draft | Cresva's implementation |
+|------|-----------|--------------------------|
+| Paths | Endpoints relative to a base URL | Under the discovery document's `storefront_url`; `/health` and `/trust/compare` take no brand |
+| Discovery document | `storefront`, `endpoints`, `trust` and `auth` objects; `capabilities` as booleans; `rate_limits` per minute and per day | Flat `storefront_url`, `brand_id`, `brand_name`; `capabilities` as an array of names; `supported_currencies`; `rate_limits` as `public`, `authenticated` and `anonymous` strings; no `endpoints`, `trust` or `auth` object |
+| Authentication | Every product endpoint requires a Bearer key and answers 401 without one | A Bearer key for that brand is accepted; without one, reads fall back to a per-IP anonymous limit; an invalid key is 401 and another brand's key 403 |
+| Recommendations | `GET /recommend/{id}` | `GET /recommend?product_id={id}` |
+| Compare | `POST /compare`, `product_ids`, 2 to 10 | `GET /compare?ids=`, 2 to 5 |
+| Bundles | `GET /bundles/{id}` | No single-bundle route; `GET /bundles` and `GET /bundles/for-product/{productId}` |
+| Negotiation states | pending, proposed, counter, accepted, rejected, expired | active, accepted, rejected, expired, withdrawn; replies `counter_offer` and `inquiry_response` |
+| Negotiation request | No `action` on initiate | `action` is required (`initiate`, `counter`, `accept`, `reject`, `withdraw`, `inquire`), with `agent.session_id` |
+| Negotiation timeout | 30 minutes by default | 60 minutes by default |
+| Price hold | `duration_minutes`, default 30, up to 1440 | `hold_minutes`, default 15, 1 to 30 |
+| Transaction states | created, pending, paid, completed, cancelled, failed, disputed, resolved | created, confirmed, paid, fulfilling, completed, cancelled, refunded, disputed |
+| Create transaction | `shipping`, `payment.token`, required `idempotency_key` | `items`, `buyer.session_id` and `currency`; no idempotency key is read |
+| Disputes | `POST /transactions/{id}/dispute` with categories and `requested_by` | Only `POST /transactions/{id}/confirmation-window/dispute`; dispute states open, investigating, resolved for buyer, resolved for seller, closed |
+| Trust score | 0.0 to 1.0, five weighted inputs | 0 to 100, seven weighted components; components with no measurement are left out and the rest re-weighted |
+| Trust tiers | new, verified, trusted, premium | platinum (90 and above), gold (75), silver (60), bronze (40); below 40 is unrated |
+| Trust compare | `?entities=` | `?brands=`, up to 5 |
+| Feedback | `rating` 1 to 5 with `categories`; summary at `GET /feedback/summary` | `ratings` for product accuracy, fulfillment speed, packaging quality and overall satisfaction, plus `agent_platform` and `issues`, with a secret key; summary at `GET /feedback` |
+
 ## Reference Implementations
 
 - Working examples are available in the [`/examples`](../examples) directory
