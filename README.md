@@ -195,7 +195,7 @@ Trust is published for agents to weigh; nothing in the protocol is gated by trus
 |----------|---------|---------|
 | JavaScript/TypeScript | [`@cresva/osp`](https://www.npmjs.com/package/@cresva/osp) on npm | `npm install @cresva/osp` |
 
-`@cresva/osp` succeeds `@cresva/acp`, which stays on npm and is deprecated in place.
+Its source is in this repository, in [`packages/osp`](./packages/osp), published from GitHub Actions with npm provenance. `@cresva/osp` succeeds `@cresva/acp`, which stays on npm and is deprecated in place.
 
 ## Community
 

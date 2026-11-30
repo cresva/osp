@@ -1,0 +1,65 @@
+{
+  "name": "@cresva/osp",
+  "version": "0.2.2",
+  "description": "Official TypeScript client for the Cresva Open Storefront Protocol (OSP) storefront API: products, search, pricing, negotiation and trust. Previously published as @cresva/sdk and then @cresva/acp.",
+  "license": "MIT",
+  "author": "Cresva",
+  "homepage": "https://developers.cresva.ai/docs/api",
+  "bugs": {
+    "url": "https://github.com/cresva/osp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cresva/osp.git",
+    "directory": "packages/osp"
+  },
+  "keywords": [
+    "cresva",
+    "osp",
+    "open-storefront-protocol",
+    "acp",
+    "agent-commerce-protocol",
+    "storefront",
+    "ecommerce",
+    "ai-agents",
+    "typescript"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.7.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "overrides": {
+    "esbuild": "^0.28.1"
+  }
+}

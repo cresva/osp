@@ -1,7 +1,7 @@
 # Security
 
 Cresva has one security policy: **https://cresva.ai/security/disclosure**.
-It covers this repository and the package published from it:
+It covers this repository and the package published from it (source in `packages/osp`):
 
 - [`@cresva/osp`](https://www.npmjs.com/package/@cresva/osp) on npm
 

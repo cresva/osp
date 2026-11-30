@@ -1,0 +1,63 @@
+# Publishes @cresva/osp (packages/osp) to npm with a provenance statement when
+# a GitHub release whose tag is osp-v<version> is published. Specification
+# releases (v3.1 and the like) do not trigger it.
+#
+# Uses npm trusted publishing (OpenID Connect): no npm token and no repository
+# secret. npm must list this repository and workflow file as a trusted
+# publisher for the package (npmjs.com, @cresva/osp, Settings, Trusted
+# Publisher: GitHub Actions, organization cresva, repository osp, workflow
+# publish-osp.yml). Trusted publishing needs npm 11.5.1 or later, so the step
+# below installs a pinned npm 11.
+#
+# Release: bump "version" in packages/osp/package.json, commit, then create a
+# GitHub release whose tag is osp-v<version> (for example osp-v0.2.2).
+
+name: Publish @cresva/osp
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    name: Publish to npm
+    if: startsWith(github.event.release.tag_name, 'osp-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # trusted publishing and provenance
+    defaults:
+      run:
+        working-directory: packages/osp
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: packages/osp/package-lock.json
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Use npm 11 (trusted publishing needs 11.5.1 or later)
+        run: npm install -g npm@11.19.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the tag matches package.json
+        run: |
+          VERSION="osp-v$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "${{ github.event.release.tag_name }}" ]; then
+            echo "::error::Release tag ${{ github.event.release.tag_name }} does not match package.json version $VERSION."
+            exit 1
+          fi
+
+      - name: Typecheck and build
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Publish
+        run: npm publish --provenance --access public
