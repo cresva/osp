@@ -12,23 +12,23 @@ The new name also says what this is for. OSP is not a distribution channel. It i
 
 **Nothing about the old name stops working.** Storefronts should keep serving `/.well-known/acp.json` alongside `/.well-known/osp.json`, and keep emitting `acp_version` alongside `osp_version`. The GitHub repository moved from `cresva/acp` to `cresva/osp`, and GitHub redirects the old URL for both web and git remotes. See [`spec/discovery.md`](./spec/discovery.md) for what a storefront must serve.
 
-[![OSP Version](https://img.shields.io/badge/OSP-v3.0-blue.svg)](https://github.com/cresva/osp/tree/main/spec)
+[![OSP Version](https://img.shields.io/badge/OSP-v3.1-blue.svg)](https://github.com/cresva/osp/tree/main/spec)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/cresva/osp/blob/main/LICENSE)
 [![Spec Status](https://img.shields.io/badge/Spec-Published_draft-orange.svg)](https://github.com/cresva/osp/tree/main/spec)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/cresva/osp/blob/main/CONTRIBUTING.md)
 
 ## Status
 
-OSP v3.0 is a **published draft, written and maintained by Cresva, Inc.** It is
+OSP v3.1 is a **published draft, written and maintained by Cresva, Inc.** It is
 not on a standards track at any standards body, and terms from the W3C process
 such as "Candidate Recommendation" do not apply to it.
 
 The specification is complete and Cresva's reference endpoints are
 implemented. **No merchant storefront is live on the protocol yet**: the only
 orders placed through it are Cresva's own test orders on its development
-store. Cresva's implementation does not yet match every detail of this draft;
-[`spec/README.md`](./spec/README.md#where-cresvas-implementation-differs)
-lists where. Where
+store. The specification is written from Cresva's deployed implementation, so
+the two describe the same endpoints, fields and limits; the
+[changelog](./spec/README.md#changelog) lists what changed in 3.1. Where
 this document uses the present tense about trust federation or agent
 behaviour, it is describing what the specification defines rather than
 something currently running.
@@ -39,7 +39,7 @@ AI agents are becoming the primary interface for consumer commerce. Systems like
 
 OSP defines a structured, machine-readable interface for agent-to-storefront commerce. It covers the full transaction lifecycle: discovery, product search, price negotiation, transaction execution, and post-purchase feedback. Any AI platform can integrate with any OSP-compliant storefront without custom code.
 
-The protocol is designed for trust at scale. It specifies a federated trust system for tracking reputation across platforms, and structured negotiation for dynamic pricing without back-channel deals. **Cresva never holds, receives, routes, or moves funds.** OSP facilitates discovery, negotiation, and order handoff; the buyer pays the storefront directly, on the storefront's own payment rails. A transaction record may note that a payment happened elsewhere (for example, a payment provider and external reference id), but that is a record, not custody.
+The protocol is designed for trust at scale. It specifies a federated trust system for tracking reputation across platforms, and structured negotiation for dynamic pricing without back-channel deals. **Cresva never holds, receives, routes, or moves funds.** OSP facilitates discovery, negotiation, and order handoff; the buyer pays the storefront directly, on the storefront's own payment rails.
 
 ## Quick Example
 
@@ -51,20 +51,22 @@ Discover a storefront and search for products:
 curl https://example.com/.well-known/osp.json
 BASE="<storefront_url from the discovery document>"
 
-# 2. Search for products
+# 2. Search for products (a key is optional; without one the anonymous limit applies)
 curl "$BASE/search?q=sustainable+sneakers&limit=5" \
   -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Accept: application/json"
 
-# 3. Query with agent intent
+# 3. Structured query
 curl -X POST "$BASE/query" \
   -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "intent": "purchase",
-    "query": "white sneakers under $150, sustainable materials",
-    "budget": { "max": 150, "currency": "USD" },
-    "preferences": { "sustainability": true }
+    "agent": { "platform": "example-agent", "session_id": "sess_8f2a" },
+    "query": {
+      "text": "white sneakers, sustainable materials",
+      "intent": "search",
+      "filters": { "price_max": 150, "in_stock": true }
+    }
   }'
 ```
 
@@ -85,16 +87,16 @@ Agent                                    Storefront
   |  --------- NEGOTIATE ------------------> |
   |  <-------- offer, counter, accept ------  |
   |                                          |
-  |  4. POST /transactions                   |
-  |  --------- TRANSACT ------------------->  |
-  |  <-------- payment confirmed, order created --  |
+  |  4. POST /checkout/sessions (+ complete) |
+  |  --------- CHECKOUT ------------------->  |
+  |  <-------- unpaid order, payment link --  |
   |                                          |
 ```
 
 1. **Discovery** - The agent resolves `/.well-known/osp.json` to learn what the storefront supports
 2. **Query** - The agent searches or queries products using structured intent
 3. **Negotiate** - The agent and storefront negotiate pricing, bundles, or terms
-4. **Transact** - The purchase executes; the buyer pays the storefront directly, on the storefront's own payment rails
+4. **Checkout** - A checkout session priced from the catalogue becomes an unpaid order with the merchant; the buyer pays the storefront directly, on the storefront's own payment rails
 
 ## Core Concepts
 
@@ -102,15 +104,15 @@ Agent                                    Storefront
 
 **Agents** are AI systems that act on behalf of consumers. They discover storefronts, search for products, negotiate terms, and execute transactions. Any AI platform can implement an OSP agent client.
 
-**Trust Scores** are federated reputation metrics, specified to be computed across participating platforms. Scores range from 0 to 1 and are intended to gate features such as negotiation and priority pricing. The design puts trust under no single platform's control; today Cresva is the only implementer, so that property is a goal of the design rather than a description of a running federation.
+**Trust Scores** are federated reputation metrics, specified to be computed across participating platforms. Scores range from 0 to 100 and are published with a tier; nothing in the protocol is gated by trust tier. The design puts trust under no single platform's control; today Cresva is the only implementer, so that property is a goal of the design rather than a description of a running federation.
 
 **Negotiation** is a structured protocol for dynamic pricing between agents and storefronts. It supports proposals, counteroffers, acceptance, and rejection with defined state transitions and time-to-live constraints.
 
-**Payments** are never Cresva's to hold. OSP does not define an escrow or settlement flow, and Cresva never holds, receives, routes, finances, insures, or pays out funds. The buyer pays the storefront directly, through the storefront's own payment processor, on the storefront's own rails. A transaction record may note that a payment happened elsewhere (for example, a payment provider and external reference id), but that is a record, not custody. Anyone processing payment is responsible for the money-transmission licensing it requires in their own jurisdiction; OSP requires none of Cresva, because Cresva is not a party to the payment.
+**Payments** are never Cresva's to hold. OSP does not define an escrow or settlement flow, and Cresva never holds, receives, routes, finances, insures, or pays out funds. The buyer pays the storefront directly, through the storefront's own payment processor, on the storefront's own rails. Anyone processing payment is responsible for the money-transmission licensing it requires in their own jurisdiction; OSP requires none of Cresva, because Cresva is not a party to the payment.
 
 ## Protocol Specification
 
-The full protocol specification is maintained in the [`/spec`](./spec) directory. The current version is **OSP v3.0**, a published draft.
+The full protocol specification is maintained in the [`/spec`](./spec) directory. The current version is **OSP v3.1**, a published draft.
 
 - [Discovery](./spec/discovery.md) - Storefront discovery via `/.well-known/osp.json`
 - [Products](./spec/products.md) - Product listing, search, and structured queries
@@ -130,7 +132,7 @@ The full protocol specification is maintained in the [`/spec`](./spec) directory
 
 1. **Discover storefronts** by resolving `/.well-known/osp.json` at any OSP-compliant domain
 2. **Query products** using the search and structured query endpoints returned in the discovery document
-3. **Complete transactions** through the negotiation and transaction flow; the buyer pays the storefront directly, on the storefront's own payment rails
+3. **Complete purchases** through negotiation and checkout sessions; the buyer pays the storefront directly, on the storefront's own payment rails
 
 ### For Developers
 
@@ -156,18 +158,23 @@ Full API documentation, SDKs, and integration guides are available at [developer
 | `POST` | `/offers/{id}/claim` | Claim an offer |
 | `GET` | `/bundles` | List available bundles |
 | `GET` | `/bundles/for-product/{productId}` | List bundles that include a product |
-| `POST` | `/transactions` | Create a new transaction |
+| `POST` | `/checkout/sessions` | Open a checkout session priced from the catalogue |
+| `POST` | `/checkout/sessions/{id}/complete` | Complete a session as an unpaid order with the merchant |
+| `GET` | `/checkout/sessions/{id}/status` | Read a session and whether it has been paid |
+| `POST` | `/transactions` | Create a transaction (answers `410 Gone` on Cresva; use checkout sessions) |
 | `GET` | `/transactions/{id}` | Get transaction status |
 | `POST` | `/transactions/{id}/confirm` | Confirm a transaction |
 | `POST` | `/transactions/{id}/cancel` | Cancel a transaction |
+| `POST` | `/transactions/{id}/confirmation-window/confirm` | Close a confirmation window early |
 | `POST` | `/transactions/{id}/confirmation-window/dispute` | Dispute a transaction inside its confirmation window |
-| `GET` | `/trust` | Get trust score for current entity |
+| `GET` | `/` | Storefront root: an index of its endpoints |
+| `GET` | `/trust` | Get the storefront's trust score |
 | `GET` | `/trust/compare?brands={id},{id}` | Compare trust scores (see below) |
-| `POST` | `/feedback` | Submit transaction feedback |
+| `POST` | `/feedback` | Submit transaction feedback (secret key) |
 | `GET` | `/feedback` | Get the storefront's feedback summary |
 | `GET` | `/health` | Health check |
 
-All endpoints are relative to the `storefront_url` in the discovery document, except `/health` and `/trust/compare`, which take no brand and sit at `https://cresva.ai/api/storefront/health` and `https://cresva.ai/api/storefront/trust/compare`. See the [full specification](./spec) for request/response schemas, and [where Cresva's implementation differs](./spec/README.md#where-cresvas-implementation-differs).
+All endpoints are relative to the `storefront_url` in the discovery document, except `/health` and `/trust/compare`, which take no brand and sit at `https://cresva.ai/api/storefront/health` and `https://cresva.ai/api/storefront/trust/compare`. See the [full specification](./spec) for request/response schemas and for which endpoints need a key.
 
 ## Trust System
 
@@ -177,10 +184,10 @@ This is design intent. No platform other than Cresva implements OSP trust scorin
 
 - **Score range**: 0 to 100
 - **Tiers** (Cresva's implementation): `platinum` (90 and above), `gold` (75 and above), `silver` (60 and above), `bronze` (40 and above); below 40 a storefront is `unrated`
-- **Inputs**: Transaction history, response quality, dispute rate, platform verification status
+- **Inputs**: seven weighted components (data accuracy, fulfillment speed, return rate, negotiation fairness, response reliability, dispute record, customer satisfaction); unmeasured components are left out and the rest re-weighted
 - **Federation**: scores are specified to aggregate data from OSP-participating platforms via a shared trust ledger
 
-In the design, higher trust unlocks capabilities like negotiation, priority pricing and higher rate limits. See the [Trust specification](./spec/trust.md) for details.
+Trust is published for agents to weigh; nothing in the protocol is gated by trust tier. See the [Trust specification](./spec/trust.md) for details.
 
 ## SDKs
 

@@ -1,110 +1,180 @@
 # OSP Transactions Specification
 
-**OSP Version**: 3.0
+**OSP Version**: 3.1
 **Status**: Published draft
 
 ## Overview
 
-The transactions specification defines how agents create, confirm, and manage purchases through OSP-compliant storefronts. Every transaction is a record of a sale between the buyer and the storefront; payment is made directly to the storefront's own payment processor, on the storefront's own rails. Cresva never holds, receives, routes, or moves funds at any point in the lifecycle below. This document defines the complete lifecycle from creation to completion or dispute resolution.
+The transactions specification defines how an agent turns a basket into an order with the merchant, and how the resulting transaction record is read, confirmed, cancelled and disputed. Every transaction is a record of a sale between the buyer and the storefront; payment is made directly to the storefront's own payment processor, on the storefront's own rails. Cresva never holds, receives, routes, or moves funds at any point in the lifecycle below.
+
+All paths are relative to the discovery document's `storefront_url`. Authentication and rate limits are defined in [Discovery](./discovery.md#authentication-and-rate-limits).
 
 ## Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/transactions` | Create a new transaction |
-| `GET` | `/transactions/{id}` | Get transaction status |
-| `POST` | `/transactions/{id}/confirm` | Confirm a transaction |
-| `POST` | `/transactions/{id}/cancel` | Cancel a transaction |
-| `POST` | `/transactions/{id}/dispute` | Dispute a transaction |
-| `POST` | `/transactions/{id}/confirmation-window/confirm` | Close an optional confirmation window early (status only) |
-| `POST` | `/transactions/{id}/confirmation-window/dispute` | Dispute during a confirmation window (status only) |
+| Method | Path | Key | Description |
+|--------|------|-----|-------------|
+| `POST` | `/checkout/sessions` | none | Open a checkout session priced from the catalogue |
+| `POST` | `/checkout/sessions/{id}/complete` | none | Complete a session: create an unpaid order with the merchant |
+| `GET` | `/checkout/sessions/{id}/status` | none | Read a session and whether it has been paid |
+| `POST` | `/transactions` | secret key | Create a transaction (withdrawn on Cresva, see below) |
+| `GET` | `/transactions/{id}` | none | Get a transaction |
+| `POST` | `/transactions/{id}/confirm` | secret key | Move a transaction to `confirmed_txn` |
+| `POST` | `/transactions/{id}/cancel` | secret key | Cancel a transaction |
+| `POST` | `/transactions/{id}/confirmation-window/confirm` | secret key | Close an optional confirmation window early (status only) |
+| `POST` | `/transactions/{id}/confirmation-window/dispute` | secret key | Dispute during a confirmation window (status only) |
+
+There is no other dispute route.
 
 ## Transaction State Machine
 
+The `status` of a transaction is returned exactly as stored, with the `_txn` suffix.
+
+The main path, with the branches listed in the transitions table below:
+
 ```
-                    +-----------+
-                    |           |
-                    |  CREATED  |
-                    |           |
-                    +-----+-----+
-                          |
-                    Payment submitted
-                          |
-                    +-----v-----+
-               +--->|           |---+
-               |    |  PENDING  |   |
-               |    |           |   |
-               |    +-----+-----+   |
-               |          |         |
-          Buyer cancels   |    Payment fails
-          (before         |         |
-          confirmation)   |    +----v------+
-               |          |    |           |
-               |          |    | FAILED    |
-               |          |    |           |
-               |          |    +-----------+
-               |          |
-               |     Payment confirmed
-               |     (by the storefront's own processor)
-               |          |
-               |    +-----v-----+
-               |    |           |
-               |    |   PAID    |
-               |    |           |
-               |    +-----+-----+
-               |          |
-               |    +-----+-----+
-               |    |           |
-          +----v----v+ +-----v-----+
-          |          | |           |
-          |CANCELLED | | COMPLETED |
-          |          | |           |
-          +----------+ +-----+-----+
-                              |
-                        +-----v-----+
-                        |           |
-                        | DISPUTED  |
-                        |           |
-                        +-----+-----+
-                              |
-                        +-----v-----+
-                        |           |
-                        | RESOLVED  |
-                        |           |
-                        +-----------+
+created_txn --> confirmed_txn --> paid_txn --> fulfilling_txn --> completed_txn
+     |                                ^
+     +--------------------------------+   (created_txn may go straight to paid_txn)
+
+branches:  cancelled_txn   from created_txn, confirmed_txn, paid_txn
+           refunded_txn    from paid_txn, fulfilling_txn, completed_txn, disputed_txn
+           disputed_txn    from fulfilling_txn, completed_txn; returns to completed_txn
 ```
 
 ### States
 
 | State | Description |
 |-------|-------------|
-| `created` | Transaction initiated, awaiting payment |
-| `pending` | Payment submitted to the storefront's own payment processor, being processed |
-| `paid` | Payment confirmed by the storefront's own payment processor |
-| `completed` | Transaction finalized (fulfillment complete or buyer confirmed receipt) |
-| `cancelled` | Transaction cancelled before completion |
-| `failed` | Payment processing failed |
-| `disputed` | Buyer or storefront raised a dispute |
-| `resolved` | Dispute resolved |
+| `created_txn` | Transaction recorded, not yet confirmed or paid |
+| `confirmed_txn` | Confirmed by the agent before payment |
+| `paid_txn` | The storefront's own processor reported the payment |
+| `fulfilling_txn` | The merchant is fulfilling the order |
+| `completed_txn` | Fulfilment complete |
+| `cancelled_txn` | Cancelled before completion |
+| `refunded_txn` | Refunded by the storefront, on its own rails |
+| `disputed_txn` | A dispute was raised |
 
 ### Transitions
 
-| From | To | Trigger |
-|------|----|---------|
-| `created` | `pending` | Payment submitted |
-| `created` | `cancelled` | Agent cancels before payment |
-| `pending` | `paid` | Payment confirmed by the storefront's own processor |
-| `pending` | `failed` | Payment processing error |
-| `pending` | `cancelled` | Agent cancels during processing |
-| `paid` | `completed` | Agent confirms receipt, or storefront confirms fulfillment |
-| `paid` | `disputed` | Agent or storefront disputes |
-| `paid` | `cancelled` | Both parties agree to cancel; any refund is issued by the storefront on its own rails |
-| `completed` | `disputed` | Agent or storefront disputes after completion |
-| `disputed` | `resolved` | Dispute resolution completed |
+| From | Allowed to |
+|------|-----------|
+| `created_txn` | `confirmed_txn`, `paid_txn`, `cancelled_txn` |
+| `confirmed_txn` | `paid_txn`, `cancelled_txn` |
+| `paid_txn` | `fulfilling_txn`, `cancelled_txn`, `refunded_txn` |
+| `fulfilling_txn` | `completed_txn`, `refunded_txn`, `disputed_txn` |
+| `completed_txn` | `disputed_txn`, `refunded_txn` |
+| `disputed_txn` | `refunded_txn`, `completed_txn` |
+
+Two further moves happen outside the table: a confirmation-window dispute moves a transaction to `disputed_txn` from whatever state it is in, and a transaction left in `created_txn` for 24 hours is cancelled automatically with the reason "Auto-expired: not confirmed within 24 hours".
+
+## Checkout Sessions
+
+A checkout session is how an agent places an order. The session holds the lines, priced from the catalogue under the merchant's pricing rules at the moment they are added; any price in the request is ignored. Completing a session creates an **unpaid** order with the merchant and returns a link where the buyer pays the merchant directly. Cresva takes no payment.
+
+All three session endpoints answer `403` with code `levers_not_enabled` when the merchant has not enabled agent checkout.
+
+### POST /checkout/sessions
+
+The body is either a list of items, or one agreed outcome to turn into lines:
+
+```json
+{
+  "items": [
+    { "productId": "string (REQUIRED)", "quantity": "number (REQUIRED)", "variantId": "string (OPTIONAL)" }
+  ],
+  "context": { "loyalty_tier": "string (OPTIONAL)", "budget": "number (OPTIONAL)" }
+}
+```
+
+```json
+{ "negotiationId": "string" }
+{ "bundleId": "string" }
+{ "offerClaimId": "string" }
+```
+
+`items` holds at most 50 lines. Only `productId`, `quantity` and `variantId` are read from each item. A session from an outcome is priced at the agreed total of that negotiation, bundle or claimed offer.
+
+Response (`201 Created`, or `200` when the session is refused):
+
+```json
+{
+  "session": {
+    "id": "string",
+    "status": "open | refused",
+    "source": "negotiation | bundle | offer (outcome sessions only)",
+    "lines": [
+      {
+        "productId": "string",
+        "title": "string",
+        "unitPrice": "number",
+        "currency": "string",
+        "quantity": "number",
+        "lineTotal": "number",
+        "externalProductId": "string or null"
+      }
+    ],
+    "refusedLines": [ { "productId": "string", "reason": "string" } ],
+    "subtotal": "number or null",
+    "currency": "string or null",
+    "refusalReason": "string or null"
+  },
+  "payment": {
+    "taken": false,
+    "note": "Completing this session places an UNPAID order. Cresva does not take payment; the merchant collects it."
+  }
+}
+```
+
+A session whose lines disagree on currency is refused as a whole.
+
+### POST /checkout/sessions/{id}/complete
+
+Optional body: `{ "email": "string" }`.
+
+```json
+{
+  "session": { "id": "string", "status": "complete" },
+  "order": {
+    "shopifyOrderId": "string or null",
+    "draftOrderId": "string",
+    "name": "string",
+    "financialStatus": "string",
+    "alreadyPlaced": false
+  },
+  "payment": {
+    "taken": false,
+    "method": "merchant_checkout",
+    "invoice_url": "string or null",
+    "note": "string",
+    "status_url": "/api/storefront/{brandId}/checkout/sessions/{id}/status"
+  }
+}
+```
+
+The response is `201` when the order is created and `200` when the session was already completed. The buyer pays at `invoice_url`, on the merchant's own checkout. An unknown session returns `404` (code `not_found`), a refused one `403` (code `refused`), and a failure to create the order `502` (code `order_failed`).
+
+### GET /checkout/sessions/{id}/status
+
+```json
+{
+  "session": { "id": "string", "status": "open | complete | refused | failed | expired", "completed_at": "string or null" },
+  "order": { "shopifyDraftOrderId": "string or null", "shopifyOrderId": "string or null", "reference": "string or null" },
+  "payment": {
+    "taken": false,
+    "paid": false,
+    "paid_at": null,
+    "transaction_status": "string or null",
+    "poll_after_seconds": 5,
+    "note": "string"
+  }
+}
+```
+
+`paid` is `true` only when the transaction is `paid_txn` with a payment time, which is set when the merchant's platform reports the order paid. `taken` is always `false`.
 
 ## POST /transactions
 
-Create a new transaction.
+Create a transaction directly, with a secret key.
 
 ### Request Body
 
@@ -113,340 +183,194 @@ Create a new transaction.
   "items": [
     {
       "product_id": "string (REQUIRED)",
-      "variant_id": "string (OPTIONAL)",
-      "quantity": "integer (REQUIRED)",
-      "price": "string (REQUIRED)",
-      "currency": "string (REQUIRED)"
+      "title": "string (OPTIONAL)",
+      "quantity": "number (OPTIONAL, default 1)",
+      "unit_price": "number",
+      "original_price": "number (OPTIONAL)",
+      "discount": "number (OPTIONAL)",
+      "line_total": "number (OPTIONAL)"
     }
   ],
-  "negotiation_id": "string (OPTIONAL)",
-  "offer_claim_id": "string (OPTIONAL)",
-  "price_hold_id": "string (OPTIONAL)",
-  "shipping": {
-    "method": "string (REQUIRED)",
-    "address": {
-      "line1": "string (REQUIRED)",
-      "line2": "string (OPTIONAL)",
-      "city": "string (REQUIRED)",
-      "state": "string (OPTIONAL)",
-      "postal_code": "string (REQUIRED)",
-      "country": "string (REQUIRED, ISO 3166-1 alpha-2)"
-    }
+  "buyer": {
+    "session_id": "string (REQUIRED)",
+    "platform": "string (OPTIONAL)",
+    "user_id": "string (OPTIONAL)"
   },
-  "payment": {
-    "method": "string (REQUIRED)",
-    "token": "string (REQUIRED)"
-  },
+  "currency": "string (REQUIRED, three-letter ISO 4217 code)",
+  "total": "number (OPTIONAL, default the sum of line totals)",
+  "discount": "number (OPTIONAL)",
+  "source": { "type": "string (OPTIONAL)", "id": "string (OPTIONAL)" },
   "confirmation_window": {
     "enabled": "boolean (OPTIONAL, default false)",
     "condition": "string (OPTIONAL)",
-    "due_hours": "integer (OPTIONAL)"
-  },
-  "metadata": {
-    "key": "value"
-  },
-  "idempotency_key": "string (REQUIRED)"
-}
-```
-
-The `payment` object is submitted directly to this endpoint, which is the storefront's own API. The storefront's own payment processor charges the buyer; OSP does not define, and no OSP-compliant party other than the storefront's processor ever receives, this payment.
-
-### Response
-
-```json
-{
-  "transaction_id": "txn_abc123",
-  "status": "created",
-  "items": [
-    {
-      "product_id": "prod_abc123",
-      "variant_id": "var_white_10",
-      "quantity": 1,
-      "unit_price": "119.00",
-      "total_price": "119.00",
-      "currency": "USD"
-    }
-  ],
-  "totals": {
-    "subtotal": "119.00",
-    "shipping": "9.99",
-    "tax": "10.71",
-    "total": "139.70",
-    "currency": "USD"
-  },
-  "payment_reference": {
-    "provider": "string (OPTIONAL, e.g. stripe, adyen, shop_pay)",
-    "external_id": "string (OPTIONAL, the storefront processor's own reference for this payment)"
-  },
-  "shipping": {
-    "method": "standard",
-    "estimated_delivery": "2026-04-05T00:00:00Z"
-  },
-  "created_at": "2026-03-29T14:00:00Z",
-  "expires_at": "2026-03-29T14:30:00Z"
-}
-```
-
-`payment_reference` is a RECORD of where the payment happened, not a resource OSP or Cresva controls. It is OPTIONAL and MAY be omitted or filled in asynchronously once the storefront's processor confirms the charge.
-
-### Example
-
-```bash
-curl -X POST "https://example.com/api/storefront/transactions" \
-  -H "Authorization: Bearer YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -H "Idempotency-Key: idem_unique_123" \
-  -d '{
-    "items": [
-      {
-        "product_id": "prod_abc123",
-        "variant_id": "var_white_10",
-        "quantity": 1,
-        "price": "119.00",
-        "currency": "USD"
-      }
-    ],
-    "negotiation_id": "neg_xyz789",
-    "shipping": {
-      "method": "standard",
-      "address": {
-        "line1": "123 Main St",
-        "city": "San Francisco",
-        "state": "CA",
-        "postal_code": "94102",
-        "country": "US"
-      }
-    },
-    "payment": {
-      "method": "card",
-      "token": "pm_card_token_123"
-    },
-    "idempotency_key": "idem_unique_123"
-  }'
-```
-
-## GET /transactions/{id}
-
-Get the current status and details of a transaction.
-
-### Response
-
-Returns the full transaction object with current state and history.
-
-```json
-{
-  "transaction_id": "txn_abc123",
-  "status": "paid",
-  "items": [ "..." ],
-  "totals": { "..." },
-  "payment_reference": {
-    "provider": "stripe",
-    "external_id": "pi_3P..."
-  },
-  "history": [
-    {
-      "status": "created",
-      "timestamp": "2026-03-29T14:00:00Z"
-    },
-    {
-      "status": "pending",
-      "timestamp": "2026-03-29T14:00:02Z"
-    },
-    {
-      "status": "paid",
-      "timestamp": "2026-03-29T14:01:00Z"
-    }
-  ],
-  "created_at": "2026-03-29T14:00:00Z",
-  "updated_at": "2026-03-29T14:01:00Z"
-}
-```
-
-## POST /transactions/{id}/confirm
-
-Confirm that the buyer has received the goods or is satisfied with the service.
-
-### Request Body
-
-```json
-{
-  "confirmation_type": "string (REQUIRED: receipt|satisfaction)",
-  "message": "string (OPTIONAL)"
-}
-```
-
-### Response
-
-```json
-{
-  "transaction_id": "txn_abc123",
-  "status": "completed",
-  "completed_at": "2026-04-02T10:00:00Z"
-}
-```
-
-## POST /transactions/{id}/cancel
-
-Cancel a transaction. Cancellation is only possible in `created`, `pending`, or `paid` states.
-
-### Request Body
-
-```json
-{
-  "reason": "string (REQUIRED)",
-  "requested_by": "string (REQUIRED: agent|storefront)"
-}
-```
-
-### Response
-
-```json
-{
-  "transaction_id": "txn_abc123",
-  "status": "cancelled",
-  "refund": {
-    "amount": "139.70",
-    "currency": "USD",
-    "status": "processing",
-    "estimated_completion": "2026-04-01T00:00:00Z"
-  },
-  "cancelled_at": "2026-03-30T09:00:00Z"
-}
-```
-
-Any `refund` is issued by the storefront's own payment processor, directly to the buyer, on the storefront's own rails. OSP does not define a refund-processing mechanism; the `refund` object here is a RECORD of the storefront's own refund, not an action Cresva performs.
-
-### Cancellation Rules
-
-| Current State | Cancellation Allowed | Refund |
-|--------------|---------------------|--------|
-| `created` | Yes, by agent | No payment collected |
-| `pending` | Yes, by agent | Full refund, issued by the storefront |
-| `paid` | By mutual agreement only | Full refund, issued by the storefront |
-| `completed` | No | Not applicable |
-
-## POST /transactions/{id}/dispute
-
-Raise a dispute on a transaction.
-
-### Request Body
-
-```json
-{
-  "reason": "string (REQUIRED)",
-  "category": "string (REQUIRED: not_received|not_as_described|defective|other)",
-  "evidence": [
-    {
-      "type": "string (text|image_url|document_url)",
-      "content": "string"
-    }
-  ],
-  "requested_resolution": "string (REQUIRED: full_refund|partial_refund|replacement|other)",
-  "requested_by": "string (REQUIRED: agent|storefront)"
-}
-```
-
-### Response
-
-```json
-{
-  "transaction_id": "txn_abc123",
-  "status": "disputed",
-  "dispute": {
-    "dispute_id": "disp_001",
-    "category": "not_as_described",
-    "status": "open",
-    "opened_at": "2026-04-03T15:00:00Z",
-    "resolution_deadline": "2026-04-10T15:00:00Z"
+    "due_hours": "integer (OPTIONAL, default 48)"
   }
 }
 ```
 
-### Dispute Resolution Process
+### Response (`201 Created`)
 
-A dispute is a RECORD of a disagreement between the buyer and the storefront. Cresva holds no funds at any point in this process, so there is nothing for Cresva to release, freeze, or distribute; every resolution outcome below (a refund, a replacement, or no action) is carried out directly by the storefront, on the storefront's own rails.
+```json
+{
+  "transaction_id": "string",
+  "order_reference": "string",
+  "status": "created",
+  "transaction_url": "https://cresva.ai/api/storefront/{brandId}/transactions/{id}"
+}
+```
 
-1. The disputing party submits evidence and a requested resolution
-2. The other party is notified and has 48 hours to respond
-3. If both parties agree on a resolution, it is applied automatically
-4. If no agreement is reached within 7 days, the dispute escalates to platform arbitration
-5. The platform renders a decision and records the resolution
-6. The storefront carries out the resolution (refund, replacement, or other agreed remedy) on its own rails
+### On Cresva: withdrawn
+
+Cresva's storefront answers `POST /transactions` with `410 Gone`, because the route priced orders from the request body rather than from the catalogue. It does not list the `transact` capability. The response names what still works:
+
+```json
+{
+  "error": {
+    "code": "gone",
+    "message": "Creating a transaction through this storefront is withdrawn. ...",
+    "reason": "server_side_pricing_absent",
+    "withdrawn_on": "2026-09-10",
+    "still_available": {
+      "read_the_catalogue": "GET /api/storefront/{brandId}/products",
+      "agree_a_price": "POST /api/storefront/{brandId}/negotiate",
+      "read_a_past_transaction": "GET /api/storefront/{brandId}/transactions/{id}"
+    },
+    "to_buy": "Ordering is not available from this storefront. Take the product to the merchant's own checkout."
+  }
+}
+```
+
+No idempotency key is defined for this or any other endpoint.
+
+## GET /transactions/{id}
+
+```json
+{
+  "id": "string",
+  "order_reference": "string",
+  "status": "paid_txn",
+  "items": [ "..." ],
+  "total": 242,
+  "currency": "USD",
+  "fulfillment": {
+    "status": "pending_fulfillment",
+    "tracking_number": null,
+    "tracking_url": null,
+    "shipped_at": null,
+    "delivered_at": null
+  },
+  "confirmation_window": { "enabled": false },
+  "disputes": [
+    {
+      "id": "string",
+      "reason": "string",
+      "status": "open_dispute",
+      "raised_by": "buyer",
+      "created_at": "string (ISO 8601)",
+      "resolution": "string or null"
+    }
+  ],
+  "buyer_platform": "string",
+  "created_at": "string (ISO 8601)",
+  "updated_at": "string (ISO 8601)"
+}
+```
+
+`status` is the stored value with its suffix (`created_txn`, `paid_txn`, and so on). `fulfillment.status` is one of `pending_fulfillment`, `confirmed_fulfillment`, `processing_fulfillment`, `shipped_fulfillment`, `delivered_fulfillment`, `cancelled_fulfillment`. `shipped_at` and `delivered_at` are always `null`: they are not tracked. A transaction that does not belong to this storefront returns `404`.
+
+## POST /transactions/{id}/confirm
+
+Moves the transaction to `confirmed_txn`. No body is read.
+
+```json
+{ "transaction_id": "string", "status": "confirmed", "confirmed_at": "string (ISO 8601)" }
+```
+
+A transition the state machine does not allow returns `400` with `{"error": "Cannot transition from <status> to confirmed_txn"}`.
+
+## POST /transactions/{id}/cancel
+
+Moves the transaction to `cancelled_txn`.
+
+```json
+{ "reason": "string (OPTIONAL, default \"buyer_cancelled\")" }
+```
+
+```json
+{ "transaction_id": "string", "status": "cancelled", "cancelled_at": "string (ISO 8601)" }
+```
+
+Cancellation is allowed from `created_txn`, `confirmed_txn` and `paid_txn`. Any refund is issued by the storefront's own payment processor, directly to the buyer, on the storefront's own rails; OSP does not define a refund mechanism. A disallowed transition returns `400`.
 
 ## Confirmation Window (Optional)
 
-A storefront MAY offer transactions a confirmation window: an optional, status-only period after payment during which the buyer can confirm receipt early, or raise a dispute, before the window auto-closes on its own due date. STATUS ONLY: no funds move through Cresva at any point, at any status value, in this feature. This is a release-timing state machine on the transaction record, not fund custody, and it is entirely separate from the transaction's own `status` field defined above — a transaction with no confirmation window still moves through `created` → `pending` → `paid` → `completed` exactly as specified. A storefront that does not implement this feature simply never sets `confirmation_window.enabled`.
+A storefront MAY give a transaction a confirmation window: an optional, status-only period during which the buyer can confirm early, or raise a dispute, before the window closes on its own due date. STATUS ONLY: no funds move through Cresva at any point, at any status value, in this feature. It is a release-timing state on the transaction record, not fund custody, and it is separate from the transaction's own `status`.
 
 ### `confirmation_window` object
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `enabled` | boolean | Whether this transaction has a confirmation window. Defaults to `false`. |
-| `status` | string | One of `pending_confirmation`, `confirmed`, `disputed`. Present only when `enabled` is `true`. |
-| `due_at` | string (ISO 8601) | When the window auto-closes to `confirmed` if the buyer takes no action. |
+| `enabled` | boolean | Whether this transaction has a confirmation window. |
+| `status` | string | `pending_confirmation`, `confirmed` or `disputed`. Present only when `enabled` is `true`. |
+| `due_at` | string (ISO 8601) or null | When the window closes to `confirmed` if nobody acts. Present only when `enabled` is `true`. |
+
+A window still `pending_confirmation` at its `due_at` is closed to `confirmed` by the storefront, unless the transaction is `disputed_txn`.
 
 ### POST /transactions/{id}/confirmation-window/confirm
 
-Close a transaction's confirmation window early, before its due date. Requires the transaction to have `confirmation_window.enabled: true` and `confirmation_window.status: pending_confirmation`.
-
-#### Response
+Close the window early. Requires the window to be `pending_confirmation`; otherwise `409`.
 
 ```json
 {
-  "transaction_id": "txn_abc123",
-  "confirmation_window": {
-    "enabled": true,
-    "status": "confirmed"
-  }
+  "transaction_id": "string",
+  "confirmation_status": "confirmed",
+  "confirmed_at": "string (ISO 8601)",
+  "success": true
 }
 ```
 
 ### POST /transactions/{id}/confirmation-window/dispute
 
-Raise a dispute during a transaction's confirmation window, moving it to `disputed`. This is distinct from `POST /transactions/{id}/dispute` above only in that it also closes the confirmation window; the same dispute-resolution process applies, and the same custody rule applies: Cresva records the dispute and its status, and holds nothing.
+Raise a dispute during the window. Requires the window to be `pending_confirmation`; otherwise `409`. The transaction moves to `disputed_txn`, the window to `disputed`, and a dispute is recorded with `raised_by: "buyer"` and status `open_dispute`.
 
 #### Request Body
 
 ```json
-{
-  "reason": "string (REQUIRED)",
-  "evidence": "string (OPTIONAL)"
-}
+{ "reason": "string (REQUIRED, stored up to 2000 characters)" }
 ```
 
-#### Response
+#### Response (`201 Created`)
 
 ```json
 {
-  "transaction_id": "txn_abc123",
-  "confirmation_window": {
-    "enabled": true,
-    "status": "disputed"
-  },
-  "dispute_id": "disp_xyz789"
+  "transaction_id": "string",
+  "dispute_id": "string",
+  "confirmation_status": "disputed",
+  "created_at": "string (ISO 8601)"
 }
 ```
 
-## Idempotency
+### Dispute States
 
-All state-changing transaction endpoints MUST support idempotency.
+A dispute's `status`, as returned in `GET /transactions/{id}`, is one of:
 
-- The `idempotency_key` MUST be included in the `POST /transactions` request body
-- For other state-changing endpoints, the `Idempotency-Key` header SHOULD be used
-- Storefronts MUST store idempotency keys for at least 24 hours
-- A request with a previously used idempotency key MUST return the same response as the original request
-- Storefronts MUST return `409 Conflict` if the same idempotency key is used with different request parameters
+| Status | Meaning |
+|--------|---------|
+| `open_dispute` | Raised, not yet looked at |
+| `investigating_dispute` | Being investigated |
+| `resolved_buyer` | Resolved in the buyer's favour |
+| `resolved_seller` | Resolved in the seller's favour |
+| `closed_dispute` | Closed |
+
+`raised_by` is one of `buyer`, `seller` or `system_raised`. A dispute is a RECORD of a disagreement between the buyer and the storefront. Cresva holds no funds at any point, so there is nothing for Cresva to release, freeze, or distribute; any remedy (a refund, a replacement, or no action) is carried out directly by the storefront, on the storefront's own rails.
 
 ## Requirements
 
-1. Storefronts that support transactions MUST implement `POST /transactions`, `GET /transactions/{id}`, and `POST /transactions/{id}/cancel`.
-2. All transactions MUST include an `idempotency_key`.
-3. Transaction state transitions MUST follow the state machine defined in this specification.
-4. Storefronts MUST NOT allow invalid state transitions. Invalid transitions MUST return `422 Unprocessable Entity`.
-5. Payment MUST be processed directly between the buyer and the storefront's own payment processor. No OSP-compliant party other than the storefront and its own processor MUST hold, receive, route, or move the funds involved in a transaction.
-6. Dispute evidence MUST be preserved for at least 180 days after resolution.
-7. All monetary values MUST be represented as strings with exactly two decimal places.
-8. Transaction creation MUST fail if the referenced price hold, negotiation, or offer has expired. The storefront MUST return `410 Gone` in this case.
-9. Storefronts MUST return the complete transaction history in `GET /transactions/{id}` responses.
-10. Cancelled transactions with collected payments MUST have the storefront initiate a refund, on its own rails, within 24 hours.
-11. The confirmation window is OPTIONAL. Storefronts MAY implement it, MAY omit it entirely, and MUST NOT hold, receive, route, or move funds through it at any status value; it is a release-timing status on the transaction record, not fund custody.
+1. Storefronts that support transactions MUST implement `GET /transactions/{id}`, and MUST return `status` exactly as stored.
+2. Orders MUST be priced from the catalogue and the merchant's rules, never from prices in the request. A storefront that cannot do so for `POST /transactions` MUST answer it with `410 Gone` and MUST NOT list the `transact` capability.
+3. State transitions MUST follow the table above. A transition the table does not allow MUST be refused.
+4. Confirming, cancelling and every confirmation-window operation MUST require a secret key for the storefront.
+5. Payment MUST be processed directly between the buyer and the storefront's own payment processor. No OSP-compliant party other than the storefront and its own processor MUST hold, receive, route, or move the funds involved in a transaction. Checkout responses MUST say that payment is not taken (`payment.taken: false`).
+6. A transaction MUST NOT be reported paid until the merchant's platform reports the payment.
+7. Monetary amounts are JSON numbers in the currency named beside them.
+8. The confirmation window is OPTIONAL. Storefronts MAY implement it, MAY omit it entirely, and MUST NOT hold, receive, route, or move funds through it at any status value; it is a release-timing status on the transaction record, not fund custody.

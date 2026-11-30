@@ -1,113 +1,105 @@
 # OSP Products Specification
 
-**OSP Version**: 3.0
+**OSP Version**: 3.1
 **Status**: Published draft
 
 ## Overview
 
-The products specification defines how agents discover, search, and query products from OSP-compliant storefronts. It covers basic product listing, full-text search, and structured agent queries with intent.
+The products specification defines how agents list, search, query, compare and read reviews of products in an OSP storefront. All paths are relative to the discovery document's `storefront_url` (for example `https://cresva.ai/api/storefront/acme`). Authentication and rate limits are defined in [Discovery](./discovery.md#authentication-and-rate-limits); every endpoint here is served to anonymous callers under the anonymous limit.
 
 ## Endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/products` | List products with pagination and filtering |
-| `GET` | `/products/{id}` | Get a single product by ID |
-| `GET` | `/search` | Full-text search with filters |
-| `POST` | `/query` | Structured agent query with intent |
-| `GET` | `/recommend/{id}` | Get recommendations for a product |
-| `POST` | `/compare` | Compare multiple products |
-| `GET` | `/reviews/{id}` | Get reviews for a product |
+| `GET` | `/products` | List products, newest first, paginated |
+| `GET` | `/products/{id}` | Get a single product |
+| `GET` | `/search` | Keyword search |
+| `POST` | `/query` | Structured agent query |
+| `GET` | `/recommend?product_id={id}` | Products related to a product |
+| `GET` | `/compare?ids={id},{id}` | Compare 2 to 5 products |
+| `GET` | `/reviews/{id}` | Review summary for a product |
 
-## Product Object Schema
+## Product Card
+
+Listing, search, recommendation and compare responses carry product cards:
 
 ```json
 {
-  "id": "string (REQUIRED)",
-  "name": "string (REQUIRED)",
-  "description": "string (REQUIRED)",
-  "brand": "string (REQUIRED)",
-  "category": "string (REQUIRED)",
-  "subcategory": "string (OPTIONAL)",
+  "id": "string",
+  "title": "string or null",
+  "title_unavailable_reason": "string or null",
   "price": {
-    "amount": "string (REQUIRED)",
-    "currency": "string (REQUIRED, ISO 4217)",
-    "compare_at": "string (OPTIONAL)",
-    "negotiable": "boolean (OPTIONAL)"
+    "amount": "number or null",
+    "currency": "string (ISO 4217) or null",
+    "formatted": "string or null"
   },
-  "images": [
-    {
-      "url": "string (REQUIRED)",
-      "alt": "string (OPTIONAL)",
-      "width": "integer (OPTIONAL)",
-      "height": "integer (OPTIONAL)"
-    }
-  ],
-  "attributes": {
-    "key": "value"
-  },
-  "variants": [
-    {
-      "id": "string (REQUIRED)",
-      "name": "string (REQUIRED)",
-      "price": { "amount": "string", "currency": "string" },
-      "available": "boolean",
-      "attributes": { "key": "value" }
-    }
-  ],
-  "availability": {
-    "in_stock": "boolean (REQUIRED)",
-    "quantity": "integer (OPTIONAL)",
-    "lead_time_days": "integer (OPTIONAL)"
-  },
-  "rating": {
-    "average": "number (0.0-5.0)",
-    "count": "integer"
-  },
-  "tags": ["string"],
-  "url": "string (OPTIONAL)",
-  "created_at": "string (ISO 8601)",
-  "updated_at": "string (ISO 8601)"
+  "availability": "in_stock | out_of_stock",
+  "rating": { "score": "number", "count": "integer" },
+  "summary": "string",
+  "attributes": { "key": "string or string[]" },
+  "comparison_context": "string or null",
+  "purchase_url": "string or null",
+  "images": ["string (URL)"],
+  "seeded": "true (present only on a demo storefront)"
 }
 ```
 
+| Field | Description |
+|-------|-------------|
+| `id` | Product identifier. |
+| `title` | Product name, or `null` when the catalogue has none; `title_unavailable_reason` then says why. |
+| `price` | `amount` is a number in `currency`; `formatted` is a display string such as `"$129.00"`. Any of the three is `null` when the catalogue does not record it. |
+| `availability` | `in_stock` or `out_of_stock`. |
+| `rating` | Review score and count, or `null` when there is no review summary or the storefront is a seeded demo. |
+| `summary` | Short description written for agents. |
+| `attributes` | Facts drawn from the storefront's knowledge graph. Keys used: `material`, `certifications`, `ingredients`, `best_for`, `use_cases`, `features`. |
+| `comparison_context` | Filled by `/compare`; otherwise `null`. |
+| `purchase_url` | Where the product can be bought on the merchant's own site, or `null`. |
+| `images` | Image URLs. |
+| `seeded` | Present and `true` when the storefront is a seeded demo, whose ratings and scores are not shown. |
+
+### Meta Object
+
+List responses carry a `meta` object:
+
+```json
+{
+  "total": 42,
+  "page": 1,
+  "authority_score": 78.5,
+  "response_time_ms": 84,
+  "data_freshness": "2026-12-01T10:00:00.000Z"
+}
+```
+
+`authority_score` is `null` when none has been computed or the storefront is a seeded demo (which also adds `"seeded": true`).
+
 ## GET /products
 
-List products with pagination and optional filtering.
+List the storefront's active products, newest first.
 
 ### Query Parameters
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `limit` | integer | OPTIONAL | Number of products to return (default: 20, max: 100) |
-| `offset` | integer | OPTIONAL | Pagination offset (default: 0) |
-| `category` | string | OPTIONAL | Filter by category |
-| `min_price` | string | OPTIONAL | Minimum price filter |
-| `max_price` | string | OPTIONAL | Maximum price filter |
-| `in_stock` | boolean | OPTIONAL | Filter by availability |
-| `sort` | string | OPTIONAL | Sort field: `price`, `rating`, `created_at`, `name` |
-| `order` | string | OPTIONAL | Sort order: `asc` or `desc` (default: `asc`) |
+| `page` | integer | OPTIONAL | Page number, from 1 (default: 1) |
+| `limit` | integer | OPTIONAL | Products per page (default: 20). Values are clamped to 1 to 50. |
 
 ### Response
 
 ```json
 {
-  "products": [
-    { "...product object..." }
-  ],
-  "pagination": {
-    "total": 342,
-    "limit": 20,
-    "offset": 0,
-    "has_more": true
-  }
+  "products": [ { "...product card..." } ],
+  "meta": { "total": 42, "page": 1, "...": "..." }
 }
 ```
+
+`meta.total` is the number of active products in the catalogue.
 
 ### Example
 
 ```bash
-curl "https://example.com/api/storefront/products?category=sneakers&max_price=200&limit=5" \
+curl "https://cresva.ai/api/storefront/acme/products?page=1&limit=2" \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
 
@@ -115,336 +107,283 @@ curl "https://example.com/api/storefront/products?category=sneakers&max_price=20
 {
   "products": [
     {
-      "id": "prod_abc123",
-      "name": "EcoRunner Pro",
-      "description": "Lightweight running shoe made from recycled ocean plastic",
-      "brand": "Example Brand",
-      "category": "sneakers",
-      "price": {
-        "amount": "129.00",
-        "currency": "USD",
-        "compare_at": "159.00",
-        "negotiable": true
-      },
-      "images": [
-        {
-          "url": "https://example.com/images/ecorunner-pro.jpg",
-          "alt": "EcoRunner Pro in white"
-        }
-      ],
-      "attributes": {
-        "material": "recycled ocean plastic",
-        "sizes": ["7", "8", "9", "10", "11", "12"],
-        "colors": ["white", "black", "sage"]
-      },
-      "availability": {
-        "in_stock": true,
-        "quantity": 847
-      },
-      "rating": {
-        "average": 4.6,
-        "count": 2341
-      },
-      "tags": ["sustainable", "running", "recycled"],
-      "url": "https://example.com/products/ecorunner-pro",
-      "created_at": "2026-01-15T10:00:00Z",
-      "updated_at": "2026-03-28T14:30:00Z"
+      "id": "cm3k9x2ab0001",
+      "title": "Trail Runner 2",
+      "title_unavailable_reason": null,
+      "price": { "amount": 129, "currency": "USD", "formatted": "$129.00" },
+      "availability": "in_stock",
+      "rating": { "score": 4.6, "count": 213 },
+      "summary": "Lightweight trail shoe with a recycled mesh upper.",
+      "attributes": { "material": "recycled mesh", "use_cases": ["trail running"] },
+      "comparison_context": null,
+      "purchase_url": "https://acme-outdoor.com/products/trail-runner-2",
+      "images": ["https://cdn.acme-outdoor.com/trail-runner-2.jpg"]
     }
   ],
-  "pagination": {
-    "total": 23,
-    "limit": 5,
-    "offset": 0,
-    "has_more": true
+  "meta": {
+    "total": 42,
+    "page": 1,
+    "authority_score": 78.5,
+    "response_time_ms": 84,
+    "data_freshness": "2026-12-01T10:00:00.000Z"
   }
 }
 ```
 
 ## GET /products/{id}
 
-Get a single product by its unique identifier.
+Get one product with its review details.
 
 ### Path Parameters
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `id` | string | REQUIRED | Product identifier |
-
-### Response
-
-Returns a single product object. Returns `404 Not Found` if the product does not exist.
-
-### Example
-
-```bash
-curl "https://example.com/api/storefront/products/prod_abc123" \
-  -H "Authorization: Bearer YOUR_API_KEY"
-```
-
-## GET /search
-
-Full-text search across the product catalog.
-
-### Query Parameters
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `q` | string | REQUIRED | Search query string |
-| `limit` | integer | OPTIONAL | Number of results (default: 20, max: 100) |
-| `offset` | integer | OPTIONAL | Pagination offset (default: 0) |
-| `category` | string | OPTIONAL | Filter by category |
-| `min_price` | string | OPTIONAL | Minimum price |
-| `max_price` | string | OPTIONAL | Maximum price |
-| `in_stock` | boolean | OPTIONAL | Filter by availability |
+| `id` | string | REQUIRED | Product id: letters, digits, underscore and hyphen |
 
 ### Response
 
 ```json
 {
-  "results": [
-    {
-      "product": { "...product object..." },
-      "relevance": 0.95
-    }
-  ],
-  "pagination": {
-    "total": 15,
-    "limit": 20,
-    "offset": 0,
-    "has_more": false
+  "product": { "...product card..." },
+  "review_details": {
+    "summary": "string",
+    "top_praises": ["string"],
+    "top_complaints": ["string"],
+    "agent_insights": "..."
   },
-  "query": "sustainable sneakers"
+  "content_score": "number or null"
 }
 ```
+
+`review_details` is `null` when there is no review summary. On a seeded demo storefront `review_details` and `content_score` are `null` and a `note` says why.
+
+A malformed id returns `400`. An id that is not in this storefront's catalogue returns `404` with `{"error": "This product is not in this brand's catalogue."}`.
+
+## GET /search
+
+Keyword search across the catalogue.
+
+### Query Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `q` | string | REQUIRED | Search text, at least 2 characters |
+| `limit` | integer | OPTIONAL | Results to return (default: 10). Values are clamped to 1 to 30. |
+| `category` | string | OPTIONAL | Restrict to one category (up to 120 characters) |
+| `price_max` | number | OPTIONAL | Upper price bound in the catalogue's currency. Refused with `400` when the catalogue is priced in more than one currency. |
+
+### Response
+
+```json
+{
+  "query": "trail shoe",
+  "products": [
+    { "...product card...", "relevance": 0.92, "partial_match": true }
+  ],
+  "note": "string (present when the result needs explaining)",
+  "meta": { "...": "..." }
+}
+```
+
+Each card carries a `relevance` score. A card that matches only some words of the query carries `"partial_match": true`, and whole-query matches come first. `note` explains an empty result for an unknown category (naming the categories the catalogue uses) or the presence of partial matches.
 
 ### Example
 
 ```bash
-curl "https://example.com/api/storefront/search?q=sustainable+sneakers&max_price=150" \
-  -H "Authorization: Bearer YOUR_API_KEY"
+curl "https://cresva.ai/api/storefront/acme/search?q=trail+shoe&price_max=150"
 ```
 
 ## POST /query
 
-Structured agent query with intent, budget, and preferences. This endpoint is designed for AI agents to express complex requirements that go beyond keyword search.
+Structured query for agents. The request names what the agent is looking for; the response explains how it was interpreted.
 
 ### Request Body
 
 ```json
 {
-  "intent": "string (REQUIRED)",
-  "query": "string (REQUIRED)",
-  "budget": {
-    "min": "string (OPTIONAL)",
-    "max": "string (OPTIONAL)",
-    "currency": "string (REQUIRED)"
+  "protocol_version": "string (OPTIONAL)",
+  "request_id": "string (OPTIONAL, up to 64 characters; generated when absent)",
+  "agent": {
+    "platform": "string (OPTIONAL)",
+    "version": "string (OPTIONAL)",
+    "session_id": "string (OPTIONAL)"
   },
-  "preferences": {
-    "key": "value"
+  "query": {
+    "text": "string (OPTIONAL, up to 500 characters)",
+    "intent": "search | compare | recommend | detail | review | availability (OPTIONAL)",
+    "filters": {
+      "category": "string",
+      "price_min": "number",
+      "price_max": "number",
+      "currency": "string",
+      "in_stock": "boolean",
+      "rating_min": "number (0 to 5)",
+      "attributes": { "key": "string or string[]" }
+    },
+    "context": {
+      "user_budget": "number",
+      "user_preferences": ["string"],
+      "previous_products_viewed": ["string"],
+      "comparison_against": ["string (up to 5)"]
+    }
   },
-  "context": {
-    "agent_id": "string (OPTIONAL)",
-    "session_id": "string (OPTIONAL)",
-    "previous_queries": ["string"]
-  },
-  "limit": "integer (OPTIONAL, default: 10)"
+  "pagination": { "page": "integer (1 to 100)", "limit": "integer (1 to 50, default 20)", "cursor": "string" },
+  "response": { "format": "full | summary | minimal", "include": ["string"], "language": "string" }
 }
 ```
 
-### Intent Values
-
-| Intent | Description |
-|--------|-------------|
-| `browse` | General exploration, no specific purchase intent |
-| `research` | Comparing options, gathering information |
-| `purchase` | Ready to buy, looking for the best match |
-| `gift` | Shopping for someone else |
-| `restock` | Repurchasing a known or similar product |
+`query` is REQUIRED, and it MUST carry at least one of `text`, `intent` or `filters`. An unrecognised `intent` is ignored. The body is sanitised before use; a body containing disallowed patterns is refused with `400`.
 
 ### Response
 
 ```json
 {
+  "protocol_version": "string",
+  "request_id": "string",
+  "meta": {
+    "brand": "string",
+    "authority_score": "number or null",
+    "total_results": "integer",
+    "response_time_ms": "integer",
+    "cache_status": "hit | miss | stale",
+    "data_freshness": "string (ISO 8601)",
+    "rate_limit": { "limit": "integer", "remaining": "integer", "reset": "integer" }
+  },
   "results": [
     {
-      "product": { "...product object..." },
-      "match_score": 0.92,
-      "match_reasons": [
-        "Within budget",
-        "Matches sustainability preference",
-        "High customer rating"
-      ]
+      "id": "string",
+      "title": "string or null",
+      "summary": "string",
+      "description": "string",
+      "price": { "amount": "number or null", "currency": "string or null", "formatted": "string or null" },
+      "availability": { "status": "in_stock | low_stock | out_of_stock | preorder" },
+      "rating": { "score": "number", "count": "integer" },
+      "attributes": {},
+      "agent_context": { "why_recommended": "string", "purchase_confidence": "number" },
+      "urls": { "product": "string", "purchase": "string", "reviews": "string", "brand": "string" },
+      "images": { "primary": "string" },
+      "relevance_score": "number"
     }
   ],
-  "suggestions": [
-    "Consider the EcoRunner Lite for a lower price point",
-    "Bundle available: 15% off with matching socks"
-  ],
-  "query_id": "qry_xyz789"
+  "pagination": { "page": 1, "limit": 20, "total_pages": 1, "has_more": false },
+  "query_interpretation": {
+    "parsed_intent": "string",
+    "applied_filters": {},
+    "search_terms": ["string"]
+  },
+  "actions": {}
 }
 ```
+
+A validation failure returns `400` with `{"error": "Validation failed", "details": ["..."]}`.
 
 ### Example
 
 ```bash
-curl -X POST "https://example.com/api/storefront/query" \
+curl -X POST "https://cresva.ai/api/storefront/acme/query" \
   -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "intent": "purchase",
-    "query": "white running shoes, sustainable materials, good for marathons",
-    "budget": {
-      "max": "200.00",
-      "currency": "USD"
+    "agent": { "platform": "example-agent", "session_id": "sess_8f2a" },
+    "query": {
+      "text": "waterproof trail shoe",
+      "intent": "search",
+      "filters": { "price_max": 150, "in_stock": true }
     },
-    "preferences": {
-      "sustainability": true,
-      "use_case": "marathon running"
-    },
-    "limit": 5
+    "pagination": { "limit": 5 }
   }'
 ```
 
-## GET /recommend/{id}
+## GET /recommend
 
-Get product recommendations based on a specific product.
-
-### Path Parameters
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | REQUIRED | Product ID to base recommendations on |
+Products related to a given product.
 
 ### Query Parameters
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `limit` | integer | OPTIONAL | Number of recommendations (default: 5, max: 20) |
-| `type` | string | OPTIONAL | Recommendation type: `similar`, `complementary`, `trending` |
+| `product_id` | string | REQUIRED | The product to start from |
+| `type` | string | OPTIONAL | Relationship type: `similar_to` (default), `alternative_to`, `pairs_with`, `complement`, `upgrade_from`, `variant_of`, `good_for` |
+| `limit` | integer | OPTIONAL | Results to return (default: 5). Values are clamped to 1 to 10. |
 
 ### Response
 
 ```json
 {
-  "recommendations": [
+  "source_product": "cm3k9x2ab0001",
+  "recommendation_type": "similar_to",
+  "products": [
     {
-      "product": { "...product object..." },
-      "type": "similar",
-      "reason": "Same category with similar price point"
+      "...product card...": "...",
+      "relationship": { "type": "similar_to", "strength": 0.82, "reasoning": "string or null" }
     }
   ],
-  "source_product_id": "prod_abc123"
+  "meta": { "...": "..." }
 }
 ```
 
-## POST /compare
+A missing or malformed `product_id` returns `400`.
 
-Compare multiple products side by side.
+## GET /compare
 
-### Request Body
+Compare two to five products from this storefront.
 
-```json
-{
-  "product_ids": ["string (REQUIRED, 2-10 items)"],
-  "attributes": ["string (OPTIONAL)"]
-}
-```
+### Query Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `ids` | string | REQUIRED | 2 to 5 comma-separated, distinct product ids |
 
 ### Response
 
 ```json
 {
-  "products": [
-    { "...product object..." }
-  ],
+  "products": [ { "...product card, with comparison_context filled..." } ],
+  "not_in_catalogue": [ { "id": "string", "reason": "This product is not in this brand's catalogue." } ],
   "comparison": {
-    "price_range": { "min": "99.00", "max": "159.00" },
-    "common_attributes": ["material", "sizes"],
-    "differentiators": [
-      {
-        "attribute": "weight",
-        "values": { "prod_abc123": "280g", "prod_def456": "310g" }
-      }
+    "products_compared": 2,
+    "highest_rated": { "id": "string", "score": 4.6 },
+    "most_reviewed": { "id": "string", "count": 213 },
+    "differences": [
+      { "field": "price", "values": { "cm3k9x2ab0001": 129, "cm3k9x2ab0002": 149 } }
     ]
-  }
+  },
+  "meta": { "...": "..." }
 }
 ```
+
+`not_in_catalogue` is present only when some ids are not this storefront's products. `differences` lists each field whose value is not the same across the products. `highest_rated` and `most_reviewed` are `null` when no product has a rating. When fewer than two of the ids are in the catalogue, the response is `404` and names them.
 
 ## GET /reviews/{id}
 
-Get reviews for a specific product.
-
-### Path Parameters
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | REQUIRED | Product ID |
-
-### Query Parameters
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `limit` | integer | OPTIONAL | Number of reviews (default: 10, max: 50) |
-| `offset` | integer | OPTIONAL | Pagination offset |
-| `sort` | string | OPTIONAL | Sort by: `recent`, `rating_high`, `rating_low`, `helpful` |
+The review summary for a product.
 
 ### Response
 
 ```json
 {
-  "reviews": [
-    {
-      "id": "rev_001",
-      "rating": 5,
-      "title": "Best running shoes I have ever owned",
-      "body": "Comfortable from day one. The recycled material feels premium.",
-      "author": "Verified Buyer",
-      "created_at": "2026-03-15T08:00:00Z",
-      "helpful_count": 42,
-      "verified_purchase": true
-    }
-  ],
-  "summary": {
-    "average_rating": 4.6,
-    "total_reviews": 2341,
-    "rating_distribution": {
-      "5": 1450,
-      "4": 580,
-      "3": 200,
-      "2": 71,
-      "1": 40
-    }
-  },
-  "pagination": {
-    "total": 2341,
-    "limit": 10,
-    "offset": 0,
-    "has_more": true
-  }
+  "product_id": "cm3k9x2ab0001",
+  "average_rating": 4.6,
+  "total_reviews": 213,
+  "summary": "string",
+  "top_praises": ["string"],
+  "top_complaints": ["string"],
+  "agent_insights": "...",
+  "sentiment_breakdown": {},
+  "analyzed_at": "2026-11-28T09:00:00.000Z"
 }
 ```
 
+Returns `404` with `{"error": "No reviews found"}` when the product has no review summary.
+
 ## Requirements
 
-1. Storefronts MUST implement `GET /products` and `GET /search`.
-2. Storefronts SHOULD implement `GET /products/{id}`.
-3. The `POST /query` endpoint is OPTIONAL but RECOMMENDED for storefronts that support agent interactions.
-4. All product responses MUST include the `id`, `name`, `description`, `brand`, `category`, and `price` fields.
-5. Pagination MUST be supported on all list endpoints. The default page size SHOULD be 20.
-6. The `limit` parameter MUST NOT exceed 100. Storefronts MUST return an error if a higher value is requested.
-7. Search results SHOULD include a `relevance` score between 0.0 and 1.0.
-8. Query results SHOULD include `match_score` and `match_reasons` to explain why each product was returned.
-9. Product prices MUST be represented as strings with exactly two decimal places.
-10. The `availability.in_stock` field MUST reflect current inventory status. Storefronts that support `real_time_inventory` MUST update this field within 60 seconds of inventory changes.
-11. All timestamps MUST use ISO 8601 format in UTC.
-12. Storefronts MUST return `404 Not Found` for invalid product IDs.
-
-## Authentication
-
-All product endpoints (except discovery) require authentication. Agents MUST include a valid API key in the `Authorization` header using the Bearer scheme:
-
-```
-Authorization: Bearer YOUR_API_KEY
-```
-
-Storefronts MUST return `401 Unauthorized` for requests without valid authentication and `403 Forbidden` for requests that are authenticated but not authorized for the requested resource.
+1. Storefronts MUST implement `GET /products` and `GET /search`. Storefronts SHOULD implement `GET /products/{id}`.
+2. `POST /query` is OPTIONAL. A storefront that implements it MUST require `query` with at least one of `text`, `intent` or `filters`.
+3. A product card MUST carry `id`, `price` and `availability`. A field the catalogue does not record MUST be `null` rather than invented; `title` is `null` with a `title_unavailable_reason` when the product has no name.
+4. Prices MUST be numbers in the currency named beside them. A storefront MUST NOT compare a price bound against a catalogue priced in more than one currency.
+5. `limit` values outside the allowed range are clamped, not refused: 1 to 50 for `/products`, 1 to 30 for `/search`, 1 to 10 for `/recommend`.
+6. `/compare` MUST refuse fewer than 2 or more than 5 ids, and repeated ids, with `400`.
+7. Endpoints that take a product id MUST answer only for products in this storefront's catalogue.
+8. A seeded demo storefront MUST NOT present ratings, review summaries or scores as measured, and MUST mark its cards `seeded`.
+9. All timestamps MUST use ISO 8601 format in UTC.
